@@ -1,0 +1,11 @@
+# Digest a las 09:30 y a las 20:30 de Madrid, dentro del horario de la EC2 (se enciende a las 09:00 y se apaga a
+# las 21:00). Persistent: si la máquina estaba apagada a esa hora, se envía al arrancar.
+[Unit]
+Description=job-radar: digest a las 09:30 y 20:30
+
+[Timer]
+OnCalendar=*-*-* 09,20:30:00 Europe/Madrid
+Persistent=true
+
+[Install]
+WantedBy=timers.target

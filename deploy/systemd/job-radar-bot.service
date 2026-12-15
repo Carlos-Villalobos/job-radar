@@ -1,0 +1,19 @@
+# Bot de Telegram (long polling: solo conexiones de salida, sin puertos abiertos). Se reinicia si se cae.
+[Unit]
+Description=job-radar: bot de Telegram
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=__USER__
+WorkingDirectory=__DIR__
+ExecStart=__DIR__/.venv/bin/python -m job_radar bot
+Restart=on-failure
+RestartSec=30
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target

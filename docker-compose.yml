@@ -1,0 +1,24 @@
+# job-radar con Docker:  docker compose up -d --build   (guía completa: docs/SETUP.md)
+# Con el agente de n8n:  docker compose --profile n8n up -d --build
+services:
+  bot:                       # bot de Telegram + API para n8n (puerto 8765, solo dentro de esta red)
+    build: .
+    restart: unless-stopped
+    volumes: &files
+      - ./data:/app/data
+      - ./config:/app/config
+      - ./.env:/app/.env:ro
+  cron:                      # ingesta 09:05, 12, 15, 18, 20:15 y digest 09:30 y 20:30
+    build: .
+    restart: unless-stopped
+    command: ["cron", "-f"]
+    volumes: *files
+  n8n:                       # opcional: el agente para hablarle al bot en lenguaje normal
+    image: docker.n8n.io/n8nio/n8n
+    profiles: [n8n]
+    restart: unless-stopped
+    ports: ["127.0.0.1:5678:5678"]   # solo desde esta máquina (en un servidor: túnel SSH)
+    environment: [GENERIC_TIMEZONE=Europe/Madrid, TZ=Europe/Madrid]
+    volumes: [n8n_data:/home/node/.n8n]
+volumes:
+  n8n_data:

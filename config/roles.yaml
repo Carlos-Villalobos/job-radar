@@ -1,0 +1,82 @@
+# Familias de roles del radar. Cada oferta se asigna a UNA familia según su título, probando en este orden
+# (la primera que coincide gana). Si ninguna coincide, la oferta queda como "other" y no entra en el radar.
+#
+#   include: palabras/frases que, en el título, indican la familia (palabra completa, sin importar mayúsculas)
+#   exclude: si el título contiene alguna, esa familia no aplica (se sigue probando la siguiente)
+#
+# Por qué este orden: "Python Test Engineer" o "ML Test Engineer" son sobre todo QA; "Python Automation Engineer"
+# es automatización; "AI Engineer Python" es IA; "Backend Developer" es Python/backend antes que desarrollo genérico.
+# Datos (data engineer, data analyst…) ya no es una familia (2026-12): esas ofertas quedan como "other".
+
+#   queries: lo que se busca en los portales de empleo (Remotive, Jobicy, Getonboard…) para esa familia
+#
+# Este archivo y config/profile.yaml son el ENFOQUE de la búsqueda: para quitar o añadir un tipo de vacante,
+# se edita aquí (y en profile.yaml, target_roles / adjacent_roles). No hace falta tocar código ni sources.yaml:
+# el filtro de títulos de la ingesta sale de los `include` de aquí, más `keep_titles`.
+
+# Títulos que se guardan aunque no sean de una familia (becas, junior genéricos…) y búsquedas generales
+keep_titles: [prácticas, practicas, intern, internship, becario, becaria, graduate, junior, technology, tecnología,
+              it consultant, technical support, soporte técnico, software, developer, desarrollador,
+              desarrolladora, programador, programadora, devops, sre, cloud, api, machine learning, ml, ai, ia,
+              test, quality, calidad, automation, automatización, automatizacion]
+queries: [prácticas informática, graduate engineer]
+
+roles:
+  qa_sdet:
+    label: QA / SDET
+    queries: [qa, quality assurance, tester, test automation, sdet, api testing]   # búsquedas en los portales de empleo
+    include: [qa, quality assurance, sdet, tester, testing, test automation, test engineer, automation tester,
+              test analyst, qa engineer, quality engineer, software quality, calidad de software, pruebas,
+              ingeniero de pruebas, ingeniera de pruebas, analista qa, analista de pruebas, test manager,
+              api test engineer, software engineer in test, set python]
+    # Calidad industrial o de hardware, no de software
+    exclude: &no_industrial [supplier quality, calidad proveedores, quality control, control de calidad, quality manager,
+              calidad sector, food, alimentaria, hardware test, electronics, electrónica, mechanical, mecánica,
+              penetration tester, pentester, hardware, hw, spc, manufacturing, fabricación, producción,
+              product assurance, space, aeroespacial, automotive, automoción, plc, scada, robótica, robotica,
+              eléctrica, electrica, industrial, infrastructure automation, mantenimiento,
+              # áreas no técnicas que el sistema anterior ya descartaba por título ("Accounting Automation…")
+              accounting, accountant, contable, contabilidad, finance, finanzas, financial, payroll, nóminas,
+              marketing, sales, ventas, comercial, gtm, go-to-market, revops, crm, recruiting, recruiter, talent acquisition, hr, rrhh, legal]
+
+  # Va después de QA: "Test Automation Engineer" es QA; "Automation Engineer" o "RPA Developer", automatización
+  automation:
+    label: Automatización / RPA
+    queries: [rpa, uipath, power automate, automation engineer]   # búsquedas en los portales de empleo
+    include: [automation engineer, automation developer, automation specialist, process automation,
+              automatización, automatizacion, automatización de procesos, rpa, rpa developer, uipath,
+              power automate, power automate developer, power platform]
+    # "automatización" sola puede ser industrial (PLC): mismas exclusiones que QA
+    exclude: *no_industrial
+
+  ai_engineering:
+    label: AI engineering
+    queries: [ai engineer]   # búsquedas en los portales de empleo
+    include: [ai engineer, ia engineer, ml engineer, machine learning engineer, mlops, llm, genai, gen ai,
+              generative ai, ia generativa, ai developer, applied ai, agentic, ai agents, nlp engineer,
+              ingeniero de ia, ingeniera de ia, ingeniero ia, prompt engineer,
+              ai intern, ai internship]
+    exclude: [ai search innovation lead, sales, account, marketing, security engineer, ingeniero de seguridad]
+
+  # Puente hacia backend: "backend" cuenta aunque no diga Python (la nota filtra por tus skills)
+  python_backend:
+    label: Python / Backend
+    queries: [junior python, python developer, backend python, desarrollador python]   # búsquedas en los portales de empleo
+    include: [python, python developer, python engineer, desarrollador python, desarrolladora python,
+              programador python, backend, back end, back-end, backend developer, django, fastapi, flask]
+    exclude: [sales, preventa, presales, data, datos, databricks]   # «Data Engineer | Python» no es backend
+
+  # Roles cercanos (desarrollo genérico, DevOps, cloud). Va la última: "QA Developer", "Python Developer"
+  # o "AI Developer" ya cayeron en su familia antes.
+  software_dev:
+    label: Software / DevOps
+    queries: [junior developer]   # búsquedas en los portales de empleo
+    include: [software engineer, software developer, software engineering, software development engineer,
+              software dev engineer, ingeniero de software,
+              ingeniera de software, ingeniero software, desarrollo software, developer, desarrollador,
+              desarrolladora, programador, programadora, analista programador, devops, sre,
+              site reliability, cloud engineer, platform engineer,
+              technology consulting, ingeniería y tecnología, it risk, it consultant, consultor it,
+              technical support, soporte técnico]
+    exclude: [sales, preventa, presales, business development]
+

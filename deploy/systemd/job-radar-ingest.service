@@ -1,0 +1,18 @@
+# Ingesta de todas las fuentes + validaciones de Great Expectations.
+# Plantilla: scripts/install_systemd.sh sustituye __DIR__ y __USER__ y la copia a /etc/systemd/system/.
+[Unit]
+Description=job-radar: ingesta de ofertas y validaciones
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=__USER__
+WorkingDirectory=__DIR__
+ExecStart=__DIR__/.venv/bin/python -m job_radar ingest --source all --days 3 --alerts
+TimeoutStartSec=30min
+Nice=10
+# Endurecimiento: sin escalada de privilegios, /tmp propio y el sistema de solo lectura
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full

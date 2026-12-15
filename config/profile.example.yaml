@@ -1,0 +1,30 @@
+# Tu perfil para puntuar las ofertas (0-10). Copia este archivo como config/profile.yaml (no se sube a git)
+# y pon solo lo VERIFICADO en tu CV: las skills deben ser nombres de config/skills.yaml.
+
+min_score: 5                       # umbral: el digest y /pendientes solo muestran ofertas con esta nota o más
+alert_score: 8                     # aviso inmediato al terminar cada ingesta
+target_roles: [qa_sdet]            # tu área (familias de config/roles.yaml): +5
+adjacent_roles: [ai_engineering, software_dev]   # roles cercanos: +3
+adjacent_min_skills: 3                        # en los roles cercanos, skills tuyas necesarias para pasar
+
+# skills: las genera `python -m job_radar profile --from-cv RUTA/cv.md` con el mismo extractor que las ofertas.
+# Correcciones a mano: lo que tu CV dice con otras palabras (extra) y falsos positivos (exclude).
+skills_extra: []
+skills_exclude: []
+skills: [python, sql, test automation, selenium]   # las de tu CV que estén en config/skills.yaml
+exclude_languages: []             # lenguajes que no quieres (si la oferta no pide también otro)
+languages: [es, en]                # idiomas que dominas (ISO)
+cities: [Madrid]                   # presencial o híbrido solo en estas ciudades
+top_companies: []                  # nombre exacto: sus ofertas técnicas no senior tienen como mínimo min_score
+remote: true
+max_weekly_hours: 40               # límite de tu permiso de trabajo (si lo hay)
+min_monthly_salary: null           # en EUR, para max_weekly_hours horas; null = sin mínimo
+internships: true                  # prácticas / becas suman un punto
+
+# Datos para los formularios de postulación (/formulario). El CV en PDF se lo mandas al bot.
+contact:
+  first_name: ""
+  last_name: ""
+  email: ""
+  phone: ""
+  linkedin: ""

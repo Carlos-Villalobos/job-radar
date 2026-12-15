@@ -1,0 +1,11 @@
+.git
+.venv*
+data
+personal
+.env
+**/__pycache__
+.pytest_cache
+config/profile.yaml
+config/empresas.yaml
+config/roles.local.yaml
+config/sources.local.yaml

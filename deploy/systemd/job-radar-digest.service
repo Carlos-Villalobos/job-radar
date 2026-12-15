@@ -1,0 +1,15 @@
+# Digest diario por Telegram. Plantilla: scripts/install_systemd.sh sustituye __DIR__ y __USER__.
+[Unit]
+Description=job-radar: digest diario por Telegram
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=__USER__
+WorkingDirectory=__DIR__
+ExecStart=__DIR__/.venv/bin/python -m job_radar digest
+TimeoutStartSec=10min
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full

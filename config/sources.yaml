@@ -1,0 +1,62 @@
+# Portales de empleo de empresas (APIs públicas o sitemaps; siempre respetando robots.txt).
+# `id` según el `ats`, visible en la URL de su página de empleo:
+#   greenhouse  job-boards.greenhouse.io/<id>      lever     jobs.lever.co/<id>      ashby  jobs.ashbyhq.com/<id>
+#   recruitee   <id>.recruitee.com                 pinpoint  <id>.pinpointhq.com
+#   workday     URL del sitio, ej. https://bbva.wd3.myworkdayjobs.com/BBVA (se filtra por `countries`)
+#   eightfold   raíz del sitio, ej. https://apply.hp.com; `domain` = dominio de la empresa (hp.com)
+#   sitemap     raíz del sitio o URL del sitemap; `pattern` = trozo de la URL de cada vacante (por defecto /job/);
+#               `filter_location: false` si la empresa solo publica en España y la URL no dice la ciudad
+#   rss         URL del RSS de su categoría de empleo; `location` = lugar de sus ofertas; `until` = texto donde acaba la oferta
+# Empresas: SOLO la lista de partida. La primera vez se copia a config/empresas.yaml (fuera de git) y desde
+# entonces se gestionan en el bot: /empresas (ver y borrar) y /empresa Nombre URL (añadir). Editar aquí ya no cambia nada.
+companies:
+  - {name: Fever, ats: greenhouse, id: feverup}
+  - {name: Ebury, ats: greenhouse, id: ebury}
+  - {name: Typeform, ats: greenhouse, id: typeform}
+  - {name: Docplanner, ats: ashby, id: docplanner}
+  - {name: Doctolib, ats: ashby, id: doctolib}
+  - {name: Camunda, ats: ashby, id: camunda}
+  - {name: Holded, ats: recruitee, id: holded}
+  - {name: Bending Spoons, ats: pinpoint, id: bendingspoons}
+  - {name: HP, ats: eightfold, id: "https://apply.hp.com", domain: hp.com}   # portal nuevo de HP
+  - {name: HP, ats: workday, id: "https://hp.wd5.myworkdayjobs.com/ExternalCareerSite"}   # se mantiene por si hay diferencias; las repetidas se juntan
+  - {name: Microsoft, ats: eightfold, id: "https://apply.careers.microsoft.com", domain: microsoft.com}
+  - {name: Amazon, ats: amazon, id: ESP}   # amazon.jobs: su búsqueda JSON (country = código ISO-3)
+  - {name: BBVA, ats: workday, id: "https://bbva.wd3.myworkdayjobs.com/BBVA"}
+  - {name: Santander, ats: workday, id: "https://santander.wd3.myworkdayjobs.com/SantanderCareers"}
+  - {name: Salesforce, ats: workday, id: "https://salesforce.wd12.myworkdayjobs.com/External_Career_Site"}
+  - {name: Novartis, ats: workday, id: "https://novartis.wd3.myworkdayjobs.com/Novartis_Careers"}   # hub tecnológico en Barcelona
+  - {name: Thales, ats: workday, id: "https://thales.wd3.myworkdayjobs.com/Careers"}
+  - {name: Accenture, ats: workday, id: "https://accenture.wd103.myworkdayjobs.com/AccentureCareers"}
+  - {name: GFT, ats: sitemap, id: "https://jobs.gft.com"}
+  - {name: Globant, ats: sitemap, id: "https://career.globant.com", filter_location: page}
+  - {name: Deloitte, ats: sitemap, id: "https://empleo.es.deloitte.com"}
+  - {name: KPMG, ats: sitemap, id: "https://carreras.kpmg.es"}
+  - {name: Indra / Minsait, ats: sitemap, id: "https://careers.indragroup.com"}
+  - {name: Sopra Steria, ats: sitemap, id: "https://careers.soprasteria.com/vacanciessitemap.xml"}
+  - {name: MTP, ats: sitemap, id: "https://mtp.global/es_talento_sitemap.xml", pattern: "/es/talento/", filter_location: false}
+  - {name: EY, ats: sitemap, id: "https://careers.ey.com"}   # SuccessFactors: ~8.800 vacantes en el mundo
+  - {name: Manfred, ats: manfred, id: "https://www.getmanfred.com/sitemap-offers.xml"}   # portal; la empresa sale de cada oferta
+
+# Tus cambios a `filters` y `boards` van en config/sources.local.yaml (fuera de git), con las mismas claves:
+#   boards:
+#     enabled: [remotive, jobicy, getonboard, remoteok]   # también: usal (Universidad de Salamanca), ecyl (Castilla y León)
+# Cada clave que pongas allí sustituye a la de aquí.
+
+# Qué se guarda. Las empresas grandes publican cientos de vacantes en todo el mundo: solo entran las de estos
+# lugares (o remotas) y con títulos de las familias de config/roles.yaml. Aquí solo va DÓNDE se busca.
+# Se guardan TODOS los niveles: el radar mide la demanda del mercado; el digest filtrará después por tus criterios.
+filters:
+  countries: [spain, españa]   # Workday: filtro de país de su propia página
+  locations: [spain, españa, espana, madrid, barcelona, valencia, sevilla, malaga, bilbao, salamanca, valladolid,
+              europe, emea, eu, remote, remoto, anywhere, worldwide]
+  # title_include: sale de config/roles.yaml (los include de cada familia + keep_titles)
+
+# Portales de empleo (APIs o feeds públicos). Mismos filtros de título que las empresas; solo ofertas de 14 días.
+boards:
+  enabled: [remotive, jobicy, getonboard, remoteok]   # también: usal (Universidad de Salamanca), ecyl (Castilla y León)
+  remote_from: [worldwide, anywhere, europe, emea, spain, españa, eu, cet]   # remotas abiertas a tu ubicación
+  jobicy_geo: spain
+  ecyl_provinces: [Salamanca, Valladolid]          # si activas ecyl: provincias de Castilla y León
+  # queries: salen de config/roles.yaml (las queries de cada familia)
+

@@ -1,0 +1,18 @@
+# Qué entra en el digest (09:30 y 20:30 Madrid) y en /pendientes del bot.
+# Solo ofertas de las familias del radar (config/roles.yaml), nunca "other".
+
+max_items: 15          # ofertas por mensaje; el resto espera al siguiente digest o a /pendientes
+max_age_days: 3        # solo ofertas guardadas en los últimos N días (evita mandar todo el histórico el primer día)
+pending_days: 7        # ventana de /pendientes
+follow_up_days: 7      # /seguimiento: postuladas hace N días sin cambio de estado
+send_when_empty: true  # si no hay nada nuevo, avisa igual (así sabes que el digest corrió)
+
+# Ubicaciones que no te sirven (palabra completa, sin importar mayúsculas)
+exclude_locations: [united states, usa, "remote, us", united kingdom, india, canada, poland, germany]
+
+# Títulos que no te sirven para aplicar (el radar sí los cuenta: miden la demanda del mercado)
+exclude_titles: [senior, sr, staff, principal, lead, head of, director, manager, vp]
+
+# Jornada: el visado de estudiante limita a 30 h/semana. Las ofertas "full_time" se muestran con ⚠️;
+# pon true para no verlas. Ojo: casi todas las ofertas tienen jornada "unknown" (las alertas no la dicen).
+hide_full_time: false

@@ -1,0 +1,17 @@
+# Ingesta en el horario de la EC2 (encendida de 09:00 a 21:00, hora de Madrid):
+#   09:05 recoge lo publicado de noche, justo antes del digest de las 09:30
+#   12:00, 15:00, 18:00 durante el día (con aviso inmediato de las ofertas de nota alta)
+#   20:15 deja datos frescos para el digest de las 20:30
+# Persistent: si la máquina estaba apagada a una hora programada, corre al arrancar.
+[Unit]
+Description=job-radar: ingesta de ofertas
+
+[Timer]
+OnCalendar=*-*-* 09:05:00 Europe/Madrid
+OnCalendar=*-*-* 12,15,18:00:00 Europe/Madrid
+OnCalendar=*-*-* 20:15:00 Europe/Madrid
+RandomizedDelaySec=2min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
