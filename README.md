@@ -15,17 +15,9 @@ Funciona en **cualquier nube o en tu propio ordenador**: un Linux con systemd, o
 
 ## Instalación
 
-Prepara [lo de antes de empezar](#antes-de-empezar) y elige **una** opción:
-
-| Opción | Coste | Funciona 24 h |
-|---|---|---|
-| [A. Oracle Cloud (Always Free)](#a-oracle-cloud-always-free) | Gratis, si hay máquinas libres en tu región | Sí |
-| [B. AWS EC2](#b-aws-ec2) | Según tu cuenta: mira la capa gratuita y los precios actuales | Sí |
-| [C. Mac con OrbStack](#c-mac-con-orbstack) | Sin servidor que pagar | Solo con el Mac encendido y sin dormir |
-| [D. Docker](#d-docker-cualquier-sitio): Mac, Windows, Linux o NAS | Depende de dónde | Depende de la máquina |
-| [E. Otra nube o un ordenador con Linux](#e-otra-nube-o-un-ordenador-con-linux) | Depende de dónde | Sí, si no se apaga |
-
-A, B, C y E acaban en el mismo [paso común en Linux](#paso-común-en-linux-ubuntu). D usa contenedores.
+1. Haz lo de [antes de empezar](#antes-de-empezar).
+2. Abre **solo tu opción** en [elige dónde instalarlo](#elige-dónde-instalarlo).
+3. Sigue con los [primeros pasos en el bot](#primeros-pasos-en-el-bot).
 
 ### Antes de empezar
 
@@ -47,7 +39,12 @@ El bot solo atiende a ese chat id: nadie más puede usarlo.
 | Clave de Gemini | Redactar mensajes en `/formulario` | aistudio.google.com → *Get API key* (plan gratuito) |
 | Agente de n8n | Hablarle al bot en lenguaje normal | Ver [Agente de n8n](#agente-de-n8n-opcional) |
 
-### A. Oracle Cloud (Always Free)
+### Elige dónde instalarlo
+
+Pulsa en una para abrirla. A, B, C y E siguen después con el [paso común en Linux](#paso-común-en-linux-ubuntu); D no lo necesita.
+
+<details>
+<summary><b>A. Oracle Cloud (Always Free)</b> — gratis si hay máquinas libres en tu región · funciona 24 h</summary>
 
 1. Crea la cuenta en **cloud.oracle.com** (pide tarjeta para verificar; no cobra en *Always Free*).
    **La región de inicio (home region) no se puede cambiar después** y las máquinas gratis solo se crean en ella:
@@ -64,7 +61,10 @@ El bot solo atiende a ese chat id: nadie más puede usarlo.
    (solo SSH, puerto 22).
 5. Sigue con el [paso común en Linux](#paso-común-en-linux-ubuntu).
 
-### B. AWS EC2
+</details>
+
+<details>
+<summary><b>B. AWS EC2</b> — mira la capa gratuita y los precios actuales · funciona 24 h</summary>
 
 1. Consola de AWS → **EC2 → Launch instance** (elige tu región arriba a la derecha, p. ej. *eu-south-2 Spain*):
    - **AMI**: Ubuntu Server 24.04 LTS.
@@ -78,7 +78,10 @@ El bot solo atiende a ese chat id: nadie más puede usarlo.
    apague a las 21:00. Los horarios de job-radar ya caben en esa franja y, si estaba apagada a una hora programada,
    la tarea se ejecuta al arrancar.
 
-### C. Mac con OrbStack
+</details>
+
+<details>
+<summary><b>C. Mac con OrbStack</b> — sin servidor que pagar · solo con el Mac encendido y sin dormir</summary>
 
 OrbStack crea máquinas Linux ligeras dentro del Mac (con systemd, igual que un servidor).
 
@@ -95,9 +98,12 @@ OrbStack crea máquinas Linux ligeras dentro del Mac (con systemd, igual que un 
    reposo automático* (o `caffeinate -s` mientras lo uses). Si el Mac duerme a una hora programada, la tarea se
    ejecuta al despertar.
 
-¿Prefieres contenedores? OrbStack también trae Docker: usa la [opción D](#d-docker-cualquier-sitio).
+¿Prefieres contenedores? OrbStack también trae Docker: usa la opción D.
 
-### D. Docker (cualquier sitio)
+</details>
+
+<details>
+<summary><b>D. Docker (cualquier sitio)</b> — Mac, Windows, Linux o NAS</summary>
 
 Sirve en Mac (OrbStack o Docker Desktop), Linux o Windows (Docker Desktop con WSL). Necesitas `git` y Docker.
 
@@ -131,9 +137,12 @@ empresas y familias) y `.env`. Actualizar no los toca.
 | Aplicar cambios del `.env` | `docker compose up -d --force-recreate` |
 | Otra zona horaria | `docker compose build --build-arg TZ=America/Mexico_City && docker compose up -d` |
 
-En un Mac el bot solo funciona mientras el Mac está encendido y sin dormir (ver [opción C](#c-mac-con-orbstack)).
+En un Mac el bot solo funciona mientras el Mac está encendido y sin dormir (ver opción C).
 
-### E. Otra nube o un ordenador con Linux
+</details>
+
+<details>
+<summary><b>E. Otra nube o un ordenador con Linux</b> — Google Cloud, Azure, Hetzner, mini PC, Raspberry Pi…</summary>
 
 Google Cloud, Azure, Hetzner, un mini PC, una Raspberry Pi… Sirve cualquier máquina que cumpla esto:
 
@@ -141,9 +150,14 @@ Google Cloud, Azure, Hetzner, un mini PC, una Raspberry Pi… Sirve cualquier m�
 - Conexión **de salida** a internet. No hay que abrir puertos, salvo SSH (22) si es remota.
 
 Entra en ella y sigue el [paso común en Linux](#paso-común-en-linux-ubuntu). Los comandos son para Ubuntu: en otras
-distribuciones cambia `apt` por su gestor de paquetes, o usa la [opción D](#d-docker-cualquier-sitio).
+distribuciones cambia `apt` por su gestor de paquetes, o usa la opción D.
+
+</details>
 
 ### Paso común en Linux (Ubuntu)
+
+<details>
+<summary><b>Ver los pasos</b> — solo para las opciones A, B, C y E</summary>
 
 Todo esto se hace **en el servidor** (o en la máquina de OrbStack), como el usuario normal (`ubuntu` o el tuyo).
 
@@ -196,6 +210,8 @@ Escribe `/ayuda` a tu bot: si responde, está listo. Sigue en [Primeros pasos en
 | Quitarlo todo | `./scripts/install_systemd.sh uninstall` |
 | Mover a otra máquina | copia `data/`, `.env` y `config/` (tus empresas, familias y perfil); el resto se reinstala con estos pasos |
 
+</details>
+
 ## Primeros pasos en el bot
 
 Casi todo se hace hablando con tu bot:
@@ -230,6 +246,9 @@ títulos de la ingesta sale de los títulos de todas las familias más los de `g
 (`tests/fixtures/roles.yaml`), así que cambiar tus familias no las rompe.
 
 ## Agente de n8n (opcional)
+
+<details>
+<summary><b>Ver cómo montarlo</b> — para hablarle al bot en lenguaje normal</summary>
 
 Sin n8n, el texto libre que mandas al bot se busca por nombre. Con n8n, un agente de IA lo entiende ("¿qué tengo
 pendiente de 7 o más?", "adapta mi CV a la 945") y consulta job-radar para responder.
@@ -282,7 +301,12 @@ Con él, el bot abre la API y la API solo responde a quien lo envía en la cabec
 Prueba: escribe al bot algo que no sea un comando ("¿qué tengo pendiente?"). Si n8n falla, el bot hace una búsqueda
 por nombre y deja el motivo en los logs (`journalctl -u job-radar-bot | grep n8n` o `docker compose logs bot`).
 
+</details>
+
 ## Skills de Claude Code (opcional)
+
+<details>
+<summary><b>Ver cómo usarlas</b> — puntuar ofertas, adaptar el CV y responder formularios</summary>
 
 Si abres esta carpeta en Claude Code, tienes tres ayudas que trabajan con tu CV en tu ordenador. El bot no las
 necesita.
@@ -309,6 +333,8 @@ cp -Rn templates/personal .
 `personal/` no se sube a git. Claude Code sí envía a Anthropic lo que lee para responderte. Los borradores se
 guardan en `personal/03_APPLICATIONS/` y nunca se envía nada: revisas y postulas tú.
 
+</details>
+
 ## Problemas frecuentes
 
 | Síntoma | Causa y solución |
@@ -321,6 +347,9 @@ guardan en `personal/03_APPLICATIONS/` y nunca se envía nada: revisas y postula
 | Docker: "is a directory" con `.env` | Se arrancó sin `.env`: `docker compose down`, borra la carpeta `.env`, crea el archivo y vuelve a arrancar. |
 
 ## Cómo funciona por dentro
+
+<details>
+<summary><b>Ver los detalles técnicos</b> — fuentes, puntuación, validaciones, decisiones y comandos de terminal</summary>
 
 ### Datos
 
@@ -492,6 +521,8 @@ Consultar con SQL:
 ```bash
 .venv/bin/python -c "import duckdb; print(duckdb.sql(\"SELECT company, count(*) FROM 'data/parquet/jobs.parquet' GROUP BY 1 ORDER BY 2 DESC LIMIT 10\"))"
 ```
+
+</details>
 
 ## Uso responsable
 
