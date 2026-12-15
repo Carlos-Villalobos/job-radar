@@ -38,21 +38,38 @@ def ingest(args) -> int:
         if args.notify:
             _notify("🔎 Ya había una búsqueda en marcha: te aviso cuando termine el timer o vuelve a probar luego.")
         return 0
-    before = _count_jobs()
+    before = _with_db(_job_ids) if args.notify else set()
     code = _ingest(args)
     if args.notify:
-        new = _count_jobs() - before
-        _notify(f"🔎 Búsqueda terminada: {new} oferta{'s' if new != 1 else ''} nueva{'s' if new != 1 else ''}."
-                + (" /hoy para ver las del radar." if new else "") + (" ⚠️ Alguna fuente falló." if code else ""))
+        _notify(_with_db(lambda conn: search_summary(conn, before)) + (" ⚠️ Alguna fuente falló." if code else ""))
     return code
 
 
-def _count_jobs() -> int:
+def _with_db(fn):
     conn = store.connect(wait=120)
     try:
-        return conn.execute("SELECT count(*) FROM jobs").fetchone()[0]
+        return fn(conn)
     finally:
         conn.close()
+
+
+def _job_ids(conn) -> set[str]:
+    return {i for (i,) in conn.execute("SELECT id_hash FROM jobs").fetchall()}
+
+
+def search_summary(conn, before: set[str]) -> str:
+    """«71 ofertas nuevas, 4 para ti»: para ti = las nuevas que salen en /pendientes (mismos filtros y nota)."""
+    from job_radar import digest
+    new = _job_ids(conn) - before
+    if not new:
+        return "🔎 Búsqueda terminada: 0 ofertas nuevas."
+    text = f"🔎 Búsqueda terminada: {len(new)} oferta{'s' if len(new) != 1 else ''} nueva{'s' if len(new) != 1 else ''}"
+    try:
+        mine = len(new & {job["id_hash"] for job in digest.pending(conn)})
+    except Exception as e:      # p. ej. un YAML roto: el aviso sale igual, sin ese dato
+        print(f"[aviso] ⚠️ {type(e).__name__}: {e}")
+        return text + "."
+    return text + (f", {mine} para ti. /pendientes para verlas." if mine else ", ninguna para ti.")
 
 
 def _notify(text: str) -> None:

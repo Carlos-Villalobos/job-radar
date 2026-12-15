@@ -157,18 +157,11 @@ def render(jobs: list[dict], roles: list[Role], title: str, footer: str = "") ->
         jobs = jobs[:-1]
 
 
-def tracker_footer(conn, cfg: dict) -> str:
-    """Lo que hacía el resumen diario del sistema anterior: cómo van tus postulaciones y qué toca seguir."""
+def tracker_footer(conn) -> str:
+    """Cómo van tus postulaciones. Las que llevan días sin respuesta se ven con /seguimiento."""
     counts = tracker.counts(conn)
     active = [s for s in ("preparando", "postulada", "entrevista", "oferta") if counts.get(s)]
-    lines = []
-    if active:
-        lines.append("📌 " + " · ".join(f"{tracker.ICON[s]} {s}: {counts[s]}" for s in active))
-    due = tracker.follow_ups(conn, cfg["follow_up_days"])
-    if due:
-        lines.append(f"⏰ {len(due)} postulada{'s' if len(due) != 1 else ''} hace {cfg['follow_up_days']}+ días "
-                     "sin respuesta: /seguimiento")
-    return "\n".join(lines)
+    return "📌 " + " · ".join(f"{tracker.ICON[s]} {s}: {counts[s]}" for s in active) if active else ""
 
 
 def send_daily(conn, client, chat_id, cfg: dict | None = None, dry_run: bool = False) -> dict:
@@ -186,7 +179,7 @@ def send_daily(conn, client, chat_id, cfg: dict | None = None, dry_run: bool = F
     bar = f" con nota ≥ {min_score}" if min_score is not None else ""
     title = (f"📬 <b>job-radar</b> · {today} · {len(candidates)} nueva{'s' if len(candidates) != 1 else ''}{bar}"
              if jobs else f"📭 <b>job-radar</b> · {today} · sin ofertas nuevas{bar}")
-    footer = tracker_footer(conn, cfg)
+    footer = tracker_footer(conn)
     text, keyboard, jobs = render(jobs, roles, title, footer)
     waiting = len(candidates) - len(jobs)
     if waiting:
@@ -221,14 +214,22 @@ def send_alerts(conn, client, chat_id, cfg: dict | None = None) -> int:
     return len(jobs)
 
 
-def send_pending(conn, client, chat_id, cfg: dict | None = None) -> int:
+def pending(conn, cfg: dict | None = None) -> list[dict]:
     """Ofertas del radar aún en estado "nueva" (enviadas o no) de los últimos `pending_days` días."""
     cfg = cfg or load_config()
     roles = load_roles()
     radar.refresh(conn, roles=roles)
     profile = scoring.load_profile()
+    return select(conn, cfg, roles, cfg["pending_days"], include_sent=True,
+                  min_score=profile["min_score"] if profile else None)
+
+
+def send_pending(conn, client, chat_id, cfg: dict | None = None) -> int:
+    cfg = cfg or load_config()
+    roles = load_roles()
+    profile = scoring.load_profile()
     min_score = profile["min_score"] if profile else None
-    candidates = select(conn, cfg, roles, cfg["pending_days"], include_sent=True, min_score=min_score)
+    candidates = pending(conn, cfg)
     if not candidates:
         client.send_message(chat_id, "✨ No hay ofertas pendientes de revisar.")
         return 0
@@ -254,7 +255,7 @@ def render_sent(conn, page: int = 1) -> tuple[str, list]:
     total, pending = conn.execute("SELECT count(*), count(*) FILTER (WHERE j.status = 'nueva') "
                                   "FROM digest_items d JOIN jobs j USING (id_hash)").fetchone()
     if not total:
-        return "Aún no te he enviado ninguna oferta. /hoy", []
+        return "Aún no te he enviado ninguna oferta. /pendientes", []
     pages = -(-total // PAGE_SIZE)
     page = min(max(page, 1), pages)
     offset = (page - 1) * PAGE_SIZE

@@ -24,7 +24,7 @@ NOISE = re.compile(
     r"^(view job|ver anuncio|ver empleo|easy apply|solicitud sencilla|solicitar|promoted|promocionad|"
     r"actively recruiting|contratando activamente|this company is actively hiring|esta empresa está contratando|"
     r"apply with resume|solicita con tu|be an early applicant|sé de los primeros|fast growing|top applicant|"
-    r"\d+ (school alums?|company alums?|company alumni|alumni|antiguos|connections?|contactos?|applicants?|"
+    r"\d[\d.,]* (school alums?|company alums?|company alumni|alumni|antiguos|connections?|contactos?|applicants?|"
     r"solicitudes|personas?|people)|"
     r"hace \d|\d+ (day|hour|week|month)s? ago|responds? |responde|your application was sent|se ha enviado|"
     r"applied on|solicitado el|see all jobs|ver todos)", re.I)

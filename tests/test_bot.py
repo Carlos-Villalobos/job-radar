@@ -480,3 +480,41 @@ def test_families_edit_from_bot(tmp_path, profile):
     assert "⚠️" in client.sent[-1]["text"]
     bot.handle_update(text("/familias"), client, CHAT, connect)
     assert "⭐ <b>qa_sdet</b>" in client.sent[-1]["text"]
+
+
+def test_search_by_company_puts_best_score_first(tmp_path, profile):
+    connect, client = setup(tmp_path)
+    conn = connect()
+    store.save(conn, [build_job(title=t, company="Amazon", location="Madrid", description="Python, Selenium y pytest",
+                                source="amazon", source_id=str(i), url=f"https://example.com/a{i}", complete=True)
+                      for i, t in enumerate(["QA Automation Engineer", "Amazon Account Representative Intern"])], "amazon")
+    radar.refresh(conn)
+    conn.close()
+    bot.handle_update(text("amazon"), client, CHAT, connect)
+    found = client.sent[-1]["text"]
+    assert found.index("QA Automation Engineer") < found.index("Account Representative")
+
+
+def test_search_summary_counts_the_new_ones_for_me(tmp_path, profile, monkeypatch):
+    from job_radar.__main__ import _job_ids, search_summary
+    connect, client = setup(tmp_path)
+    conn = connect()
+    before = _job_ids(conn)
+    assert search_summary(conn, before) == "🔎 Búsqueda terminada: 0 ofertas nuevas."
+    store.save(conn, [build_job(title=t, company="Amazon", location="Madrid", description="Python, Selenium y pytest",
+                                source="amazon", source_id=str(i), url=f"https://example.com/n{i}", complete=True)
+                      for i, t in enumerate(["QA Automation Engineer", "Account Representative Intern"])], "amazon")
+    assert search_summary(conn, before) == ("🔎 Búsqueda terminada: 2 ofertas nuevas, 1 para ti. "
+                                            "/pendientes para verlas.")
+    monkeypatch.setattr(digest, "pending", lambda conn: 1 / 0)                  # sin el dato, el aviso sale igual
+    assert search_summary(conn, before) == "🔎 Búsqueda terminada: 2 ofertas nuevas."
+    conn.close()
+
+
+def test_digest_footer_is_one_line(tmp_path):
+    connect, client = setup(tmp_path)
+    conn = connect()
+    assert digest.tracker_footer(conn) == ""
+    conn.execute("UPDATE jobs SET status = 'postulada', status_at = now() - INTERVAL 30 DAY")
+    assert digest.tracker_footer(conn) == "📌 ✅ postulada: 1"
+    conn.close()

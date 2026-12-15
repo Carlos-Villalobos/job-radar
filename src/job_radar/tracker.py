@@ -106,18 +106,19 @@ SELECT * FROM (
     FROM jobs j LEFT JOIN job_scores s USING (id_hash)
     WHERE j.id_hash <> ?)
 WHERE matched >= ? OR similarity >= 0.9
-ORDER BY matched DESC, similarity DESC, score DESC NULLS LAST, n DESC
+ORDER BY matched DESC, {order}, n DESC
 LIMIT ?
 """
 
 
-def search(conn, query: str, limit: int = 10, exclude: str = "", min_matched: int = 1) -> list[dict]:
-    """Vacantes por nombre o empresa: primero las que tienen más palabras de la búsqueda, luego las de título
-    más parecido (similitud Jaro-Winkler, por si está escrito distinto) y, a igualdad, la mejor nota."""
+def search(conn, query: str, limit: int = 10, exclude: str = "", min_matched: int = 1,
+           order: str = "score DESC NULLS LAST, similarity DESC") -> list[dict]:
+    """Vacantes por nombre o empresa: primero las que tienen más palabras de la búsqueda, luego las de mejor
+    nota y, a igualdad, las de título más parecido (similitud Jaro-Winkler, por si está escrito distinto)."""
     words = _words(query)
     if not words:
         return []
-    cursor = conn.execute(SEARCH, [words, " ".join(words), exclude, min_matched, limit])
+    cursor = conn.execute(SEARCH.format(order=order), [words, " ".join(words), exclude, min_matched, limit])
     return [dict(zip([c[0] for c in cursor.description], row)) for row in cursor.fetchall()]
 
 
@@ -127,7 +128,8 @@ def similar(conn, n: int, limit: int = 10) -> tuple[dict | None, list[dict]]:
     if job is None:
         return None, []
     words = _words(job["title"])
-    return job, search(conn, job["title"], limit, exclude=job["id_hash"], min_matched=max(1, (len(words) + 1) // 2))
+    return job, search(conn, job["title"], limit, exclude=job["id_hash"], min_matched=max(1, (len(words) + 1) // 2),
+                       order="similarity DESC, score DESC NULLS LAST")      # aquí manda el parecido, no la nota
 
 
 APPLIED = ("postulada", "entrevista", "oferta", "rechazada")   # te postulaste (y lo que pasó después)

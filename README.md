@@ -156,7 +156,7 @@ en cada corrida: cambiar el perfil repuntúa todo el histórico. Sin perfil, el 
   que QA no ocupe todos los huecos. Al pie, cómo van tus postulaciones (las skills más pedidas, en `/radar`).
 - **Seguimiento (`tracker.py`):** cada oferta tiene un número fijo `#N` y un estado: nueva → preparando →
   postulada → entrevista → oferta / rechazada, más descartada y archivada. Notas con fecha y recordatorio de las
-  postuladas hace 7+ días sin respuesta (también al pie del digest).
+  postuladas hace 7+ días sin respuesta en `/seguimiento`.
 - **Botones ✅ / ❌** en cada oferta: postulada o descartada (con deshacer).
 - **Comandos** (el menú «/» solo enseña /pendientes, /ver, /parecidas, /seguimiento, /postuladas, /formulario,
   /cv, /actualizar, /empresas, /familias y /ayuda; el resto funciona si lo escribes): `/hoy` (digest ahora), `/pendientes` (sin revisar), `/todas` (historial, por páginas), `/ver N`,
