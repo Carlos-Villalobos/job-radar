@@ -223,6 +223,11 @@ queda marcada en los logs (`systemctl status` o `docker compose logs cron`).
 Para hablarle al bot en lenguaje normal: el bot reenvía el texto libre a un webhook de n8n, cuyo agente usa la API
 de job-radar (puerto 8765, cabecera `X-Job-Radar-Token`). Cómo montarlo, nodo por nodo: [docs/SETUP.md](docs/SETUP.md#agente-de-n8n-opcional).
 
+## Skills de Claude Code (opcional)
+
+En `.claude/skills/` hay tres ayudas para Claude Code: puntuar una oferta, adaptar el CV y redactar respuestas de
+formularios, siempre con datos verificados. Cómo prepararlas: [docs/SETUP.md](docs/SETUP.md#skills-de-claude-code-opcional).
+
 ## Uso responsable
 
 job-radar es para la búsqueda de empleo de **una persona**, con poco tráfico:

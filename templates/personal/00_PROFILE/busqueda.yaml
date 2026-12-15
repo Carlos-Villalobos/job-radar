@@ -1,0 +1,10 @@
+# Qué trabajo aceptas: lo usa la skill job-fit-scorer. Cambia cada [RELLENAR]; null = sin preferencia.
+roles_objetivo: ["[RELLENAR]"]
+seniority: ["[RELLENAR]"]         # niveles que aceptas
+paises: ["[RELLENAR]"]            # donde puedes trabajar de forma presencial
+ciudades_presencial: ["[RELLENAR]"]
+remoto: true
+preferencia: indiferente          # remoto | hibrido | presencial | indiferente
+autorizacion_trabajo: ["[RELLENAR]"]   # países donde YA la tienes. Claude avisa si la oferta pide otra; no responde por ti
+moneda: EUR
+salario_minimo_anual: null

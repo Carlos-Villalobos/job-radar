@@ -271,6 +271,35 @@ por nombre y deja el motivo en los logs (`journalctl -u job-radar-bot | grep n8n
 
 ---
 
+## Skills de Claude Code (opcional)
+
+Si abres esta carpeta en Claude Code, tienes tres ayudas que trabajan con tu CV en tu ordenador. El bot no las
+necesita.
+
+| Skill | Pídele, por ejemplo |
+|---|---|
+| `job-fit-scorer` | "¿Me conviene esta oferta?" y pega la descripción: nota de 0 a 10 con evidencias |
+| `resume-tailor` | "Adapta mi CV a esta oferta": solo reordena y reformula hechos, y lista lo que te falta |
+| `application-answers` | "Responde estas preguntas del formulario": las de visado, salario y similares te las deja a ti |
+
+Prepara tus datos una vez y cambia cada `[RELLENAR]` (`-n` evita pisar lo que ya tengas):
+
+```bash
+cp -Rn templates/personal .
+```
+
+| Archivo | Qué pones |
+|---|---|
+| `personal/01_RESUMES/master_resume.md` | Tu CV completo |
+| `personal/00_PROFILE/profile.yaml` | Perfil y habilidades que puedas demostrar |
+| `personal/00_PROFILE/experience_evidence.md` | Logros con su prueba |
+| `personal/00_PROFILE/busqueda.yaml` | Qué trabajo aceptas |
+
+`personal/` no se sube a git. Claude Code sí envía a Anthropic lo que lee para responderte. Los borradores se
+guardan en `personal/03_APPLICATIONS/` y nunca se envía nada: revisas y postulas tú.
+
+---
+
 ## Problemas frecuentes
 
 | Síntoma | Causa y solución |

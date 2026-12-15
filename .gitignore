@@ -22,4 +22,7 @@ config/empresas.yaml
 config/roles.local.yaml
 
 # Datos personales (CV, perfil, postulaciones): nunca en git
-personal/
+/personal/
+
+# Permisos locales de Claude Code
+.claude/settings.local.json
