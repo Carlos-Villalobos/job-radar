@@ -6,7 +6,7 @@ description: Tailor the master resume to a specific job honestly — reorder and
 # Resume tailor
 
 If any of these files is missing or still has `[RELLENAR]`, say which one and stop: the setup is in
-`docs/SETUP.md` ("Skills de Claude Code"). Never treat template text as a fact.
+`README.md` ("Skills de Claude Code"). Never treat template text as a fact.
 
 1. Source of truth: `personal/01_RESUMES/master_resume.md` + `personal/00_PROFILE/experience_evidence.md` + `personal/00_PROFILE/profile.yaml`.
    Never edit these files; write output to `personal/03_APPLICATIONS/<YYYY-MM-DD>_<company>_<role>/02_cv_adaptado.md`.

@@ -6,7 +6,7 @@ description: Score how well a job description fits the user's verified profile (
 # Job fit scorer
 
 If any of these files is missing or still has `[RELLENAR]`, say which one and stop: the setup is in
-`docs/SETUP.md` ("Skills de Claude Code"). Never treat template text as a fact.
+`README.md` ("Skills de Claude Code"). Never treat template text as a fact.
 
 1. Read `personal/00_PROFILE/profile.yaml`, `personal/00_PROFILE/busqueda.yaml`, `personal/01_RESUMES/master_resume.md` and
    `personal/00_PROFILE/experience_evidence.md`.

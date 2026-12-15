@@ -1,4 +1,4 @@
-# Ingesta en el horario de la EC2 (encendida de 09:00 a 21:00, hora de Madrid):
+# Ingesta (hora de Madrid; todo cabe entre las 09:00 y las 21:00, por si apagas la máquina de noche):
 #   09:05 recoge lo publicado de noche, justo antes del digest de las 09:30
 #   12:00, 15:00, 18:00 durante el día (con aviso inmediato de las ofertas de nota alta)
 #   20:15 deja datos frescos para el digest de las 20:30

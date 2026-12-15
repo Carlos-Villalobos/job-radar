@@ -1,7 +1,7 @@
 """Mini API JSON para el agente de n8n. Corre dentro del proceso del bot (mismo acceso a DuckDB, sin otro servicio).
 
-Pide la cabecera X-Job-Radar-Token = N8N_CHAT_TOKEN. Escucha en el puerto 8765: el grupo de seguridad de la EC2 no
-lo abre, así que solo llega n8n (Docker, vía host.docker.internal).
+Pide la cabecera X-Job-Radar-Token = N8N_CHAT_TOKEN. Escucha en el puerto 8765: no lo abras en
+el firewall; solo tiene que llegar n8n (Docker, vía host.docker.internal).
 
   Las listas traen en cada oferta `texto`: la oferta escrita como en el digest (HTML), para mostrarla tal cual.
 

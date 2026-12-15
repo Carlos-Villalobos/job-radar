@@ -1,4 +1,4 @@
-"""Bot de Telegram de job-radar, con long polling (la EC2 no abre puertos de entrada, así que no hay webhook).
+"""Bot de Telegram de job-radar, con long polling (el servidor no abre puertos de entrada, así que no hay webhook).
 
 La lógica (`handle_update`) no sabe nada de HTTP: recibe un update de Telegram y un cliente con send_message,
 edit_keyboard, edit_message, send_document y answer_callback. Así se prueba con un cliente falso y se podría

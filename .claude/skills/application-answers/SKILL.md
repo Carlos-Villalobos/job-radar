@@ -6,7 +6,7 @@ description: Draft answers for job application form questions and recruiter mess
 # Application answers
 
 If any of these files is missing or still has `[RELLENAR]`, say which one and stop: the setup is in
-`docs/SETUP.md` ("Skills de Claude Code"). Never treat template text as a fact.
+`README.md` ("Skills de Claude Code"). Never treat template text as a fact.
 
 1. Answer only from verified files (`personal/00_PROFILE/`, `personal/01_RESUMES/master_resume.md`) and the job description.
 2. Sensitive questions — visa, work authorization, salary expectations, relocation, demographic, disability,

@@ -1,4 +1,4 @@
-# job-radar con Docker:  docker compose up -d --build   (guía completa: docs/SETUP.md)
+# job-radar con Docker:  docker compose up -d --build   (guía completa: README.md)
 # Con el agente de n8n:  docker compose --profile n8n up -d --build
 services:
   bot:                       # bot de Telegram + API para n8n (puerto 8765, solo dentro de esta red)
