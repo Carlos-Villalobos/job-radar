@@ -1,11 +1,11 @@
-# Secretos y datos: nunca en git
+# Secrets and data: never in git
 .env
 data/
 *.duckdb
 *.duckdb.wal
 *.parquet
 
-# Entorno
+# Environment
 .venv
 .venv.nosync/
 __pycache__/
@@ -13,16 +13,16 @@ __pycache__/
 .DS_Store
 *.egg-info/
 
-# Perfil personal para puntuar (ver config/profile.example.yaml)
+# Personal profile for the score (see config/profile.example.yaml)
 config/profile.yaml
 
-# Lo que editas desde el bot (/empresas, /familias)
+# What you edit from the bot (/companies, /families)
 config/sources.local.yaml
 config/empresas.yaml
 config/roles.local.yaml
 
-# Datos personales (CV, perfil, postulaciones): nunca en git
+# Personal data (CV, profile, applications): never in git
 /personal/
 
-# Permisos locales de Claude Code
+# Local Claude Code permissions
 .claude/settings.local.json

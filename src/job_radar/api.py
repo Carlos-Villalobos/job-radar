@@ -1,22 +1,23 @@
-"""Mini API JSON para el agente de n8n. Corre dentro del proceso del bot (mismo acceso a DuckDB, sin otro servicio).
+"""Small JSON API for the n8n agent. Runs inside the bot process (same DuckDB access, no extra service).
 
-Pide la cabecera X-Job-Radar-Token = N8N_CHAT_TOKEN. Escucha en el puerto 8765: no lo abras en
-el firewall; solo tiene que llegar n8n (Docker, vía host.docker.internal).
+Requires the X-Job-Radar-Token header = N8N_CHAT_TOKEN. Listens on port 8765: do not open it in the
+firewall; only n8n has to reach it (Docker, through host.docker.internal).
 
-  Las listas traen en cada oferta `texto`: la oferta escrita como en el digest (HTML), para mostrarla tal cual.
+  Paths and fields are in Spanish; statuses are accepted in English too.
+  Lists carry `texto` in each offer: the offer written as in the digest (HTML), to be shown as is.
 
-  GET  /buscar?q=qa automation&min=6  tu base de datos, por nombre o empresa (min: nota mínima, opcional)
-  GET  /oferta?n=945 (o /oferta/945)  ficha de una oferta: puntuación, notas, skills y descripción (si a una de
-                                      Workday/Eightfold le falta, la pide en ese momento)
-  GET  /cv?lang=es (o en)             tu CV en texto, en ese idioma (para adaptarlo a una oferta)
-  GET  /top?min=5                     pendientes de revisar (nuevas) con nota >= min (por defecto, tu min_score)
-  GET  /postuladas                    tus postulaciones
-  GET  /empresas                      tus empresas (config/empresas.yaml, se editan con /empresas en el bot)
-  GET  /empresa?nombre=HP&q=qa        EN VIVO en el portal de esa empresa (solo España/remoto y tus roles)
-  GET  /empresa?nombre=HP&todo=1      igual, pero todos los roles (no solo los tuyos)
+  GET  /buscar?q=qa automation&min=6  your database, by name or company (min: minimum score, optional)
+  GET  /oferta?n=945 (or /oferta/945) one offer: score, notes, skills and description (if a Workday/Eightfold one
+                                      lacks it, it is requested right then)
+  GET  /cv?lang=es (or en)            your CV as text, in that language (to adapt it to an offer)
+  GET  /top?min=5                     not reviewed (new) with score >= min (by default, your min_score)
+  GET  /postuladas                    your applications
+  GET  /empresas                      your companies (config/empresas.yaml, edited with /companies in the bot)
+  GET  /empresa?nombre=HP&q=qa        LIVE on that company's portal (only Spain/remote and your roles)
+  GET  /empresa?nombre=HP&todo=1      same, but every role (not only yours)
   POST /estado {"n": 945, "estado": "postulada", "nota": "..."}
-  POST /oferta_nueva {"url": "https://...", "texto": "título y descripción (opcional)"}   guarda una vacante
-  POST /empresa_nueva {"nombre": "EY", "url": "https://careers.ey.com/..."}   añade el portal a la búsqueda diaria
+  POST /oferta_nueva {"url": "https://...", "texto": "title and description (optional)"}   saves a job
+  POST /empresa_nueva {"nombre": "EY", "url": "https://careers.ey.com/..."}   adds the portal to the daily search
 """
 import hmac
 from dataclasses import asdict
@@ -55,7 +56,7 @@ FROM jobs j LEFT JOIN job_scores s USING (id_hash) WHERE j.n IN (SELECT unnest(?
 
 
 def _with_text(conn, jobs: list[dict]) -> list[dict]:
-    """Añade `texto`: la oferta escrita igual que en el digest (HTML), para que el agente la copie tal cual."""
+    """Adds `texto`: the offer written exactly as in the digest (HTML), for the agent to copy as is."""
     cursor = conn.execute(TEXT_SQL, [[j["n"] for j in jobs]])
     columns = [c[0] for c in cursor.description]
     texts = {row[1]: digest.entry(dict(zip(columns, row))) for row in cursor.fetchall()}
@@ -63,7 +64,7 @@ def _with_text(conn, jobs: list[dict]) -> list[dict]:
 
 
 def buscar(q: str, min_score: int | None = None) -> list[dict]:
-    """`min_score`: solo las de nota >= min (las que no tienen nota no salen)."""
+    """`min_score`: only those with score >= min (those without a score are left out)."""
     def run(conn):
         jobs = tracker.search(conn, q, limit=15 if min_score is None else 100)
         return _with_text(conn, [_slim(j) for j in jobs if min_score is None or (j["score"] or 0) >= min_score][:15])
@@ -75,7 +76,7 @@ def oferta(n: int) -> dict | None:
         job = tracker.find(conn, n)
         if job is None:
             return None
-        if not job.get("description") and (text := ats.describe(job["url"])):      # faltó en la ingesta
+        if not job.get("description") and (text := ats.describe(job["url"])):      # it was missing at ingest
             conn.execute("UPDATE jobs SET description = ?, complete = true WHERE id_hash = ?", [text, job["id_hash"]])
             job["description"] = text
         score = conn.execute("SELECT score, notes FROM job_scores WHERE id_hash = ?", [job["id_hash"]]).fetchone()
@@ -105,15 +106,15 @@ def empresas() -> list[str]:
 
 
 def empresa(nombre: str, q: str = "", todo: bool = False) -> dict:
-    """Consulta en vivo el portal de la empresa (como la ingesta, con sus filtros) y marca las que ya tienes.
-    `todo`: sin el filtro de familias de roles (sigue el de país/lugar): todo lo que la empresa publica."""
+    """Queries the company's portal live (like the ingest, with its filters) and marks the ones you already have.
+    `todo`: without the role-family filter (country/place still applies): everything the company publishes."""
     config = ats.load_config()
     if todo:
         config = {**config, "filters": {**config.get("filters", {}), "title_include": []}}
     wanted = nombre.strip().lower()
     companies = [{**c, "details": False} for c in config.get("companies", []) if wanted and wanted in c["name"].lower()]
     if not companies:
-        return {"error": f"No tengo «{nombre}» en tus empresas (/empresas)", "empresas": empresas()}
+        return {"error": f"I don't have “{nombre}” among your companies (/companies)", "empresas": empresas()}
     jobs, errors = ats.fetch({**config, "companies": companies})
     words = q.lower().split()
     jobs = [j for j in jobs if all(w in j.title.lower() for w in words)][:20]
@@ -126,7 +127,7 @@ def empresa(nombre: str, q: str = "", todo: bool = False) -> dict:
 
 
 def oferta_nueva(url: str, texto: str = "") -> dict:
-    from job_radar import bot            # aquí: bot no importa api, pero así no se carga Telegram al importar api
+    from job_radar import bot            # here: bot does not import api, but this way importing api does not load Telegram
     def run(conn):
         saved, prefix, existed = bot.store_manual(conn, f"{texto.strip()}\n{url.strip()}")
         return {**_slim(saved), "resultado": prefix.lstrip("📎 "), "con_descripcion": bool(saved.get("complete"))}
@@ -140,11 +141,11 @@ def estado(n: int, status: str, note: str = "") -> dict:
     def run(conn):
         job = tracker.find(conn, n)
         if job is None:
-            return {"error": f"No existe la oferta #{n}"}
+            return {"error": f"There is no offer #{n}"}
         return tracker.set_status(conn, job["id_hash"], status, note)
     try:
         return _with_db(run)
-    except ValueError as e:     # estado no válido
+    except ValueError as e:     # invalid status
         return {"error": str(e), "estados": list(tracker.STATUSES)}
 
 
@@ -154,11 +155,11 @@ def route(method: str, path: str, query: dict, body: dict) -> tuple[int, object]
     if method == "GET" and parts[0] == "buscar":
         return 200, buscar(one("q"), int(one("min")) if one("min").isdigit() else None)
     if method == "GET" and parts[0] == "oferta":
-        n = (parts[1] if len(parts) == 2 else one("n")).lstrip("#")      # /oferta/945 o /oferta?n=945 (n8n)
+        n = (parts[1] if len(parts) == 2 else one("n")).lstrip("#")      # /oferta/945 or /oferta?n=945 (n8n)
         job = oferta(int(n)) if n.isdigit() else None
-        return (200, job) if job else (404, {"error": f"No existe la oferta #{n}"})
+        return (200, job) if job else (404, {"error": f"There is no offer #{n}"})
     if method == "GET" and parts[0] == "top":
-        default = (scoring.load_profile() or {}).get("min_score", 5)   # el umbral del digest (5: alertas de LinkedIn)
+        default = (scoring.load_profile() or {}).get("min_score", 5)   # the digest's threshold (5: LinkedIn alerts)
         return 200, top(int(one("min")) if one("min").isdigit() else default)
     if method == "GET" and parts[0] == "postuladas":
         return 200, postuladas()
@@ -171,16 +172,16 @@ def route(method: str, path: str, query: dict, body: dict) -> tuple[int, object]
     if method == "GET" and parts[0] == "cv":
         lang = one("lang") or "es"
         text = forms.cv_text_lang(lang)
-        return (200, {"idioma": lang, "cv": text}) if text else (404, {"error": f"No tengo tu CV en «{lang}»: "
-                                                                            "mándaselo al bot en .txt con el pie es o en"})
+        return (200, {"idioma": lang, "cv": text}) if text else (404, {"error": f"I don't have your CV in “{lang}»: "
+                                                                            "send it to the bot as .txt with the caption es or en"})
     if method == "POST" and parts[0] == "oferta_nueva":
         return 200, oferta_nueva(str(body.get("url", "")), str(body.get("texto", "")))
     if method == "POST" and parts[0] == "empresa_nueva":
         try:
             return 200, {"añadida": ats.add_company(str(body.get("nombre", "")), str(body.get("url", "")))}
         except (ValueError, requests.RequestException) as e:
-            return 200, {"error": f"No la añadí: {e}"}
-    return 404, {"error": "ruta desconocida", "rutas": __doc__}
+            return 200, {"error": f"Not added: {e}"}
+    return 404, {"error": "unknown path", "rutas": __doc__}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -211,15 +212,15 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(raw)
 
-    def log_message(self, fmt, *args):     # una línea por llamada en journalctl, sin cabeceras (llevan el token)
+    def log_message(self, fmt, *args):     # one line per call in journalctl, without headers (they carry the token)
         print(f"API {self.command} {self.path.split('?')[0]} → {args[1] if len(args) > 1 else ''}", flush=True)
 
 
 def start(port: int = PORT) -> ThreadingHTTPServer | None:
-    """Arranca la API en un hilo si hay N8N_CHAT_TOKEN (sin token no hay forma segura de abrirla)."""
+    """Starts the API in a thread if N8N_CHAT_TOKEN is set (without a token there is no safe way to open it)."""
     if not env("N8N_CHAT_TOKEN"):
         return None
     server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    print(f"API para n8n en el puerto {port}", flush=True)
+    print(f"API for n8n on port {port}", flush=True)
     return server

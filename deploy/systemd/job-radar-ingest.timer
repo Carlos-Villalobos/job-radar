@@ -1,10 +1,10 @@
-# Ingesta (hora de Madrid; todo cabe entre las 09:00 y las 21:00, por si apagas la máquina de noche):
-#   09:05 recoge lo publicado de noche, justo antes del digest de las 09:30
-#   12:00, 15:00, 18:00 durante el día (con aviso inmediato de las ofertas de nota alta)
-#   20:15 deja datos frescos para el digest de las 20:30
-# Persistent: si la máquina estaba apagada a una hora programada, corre al arrancar.
+# Ingest (Madrid time; it all fits between 09:00 and 21:00, in case you turn the machine off at night):
+#   09:05 collects what was published overnight, right before the 09:30 digest
+#   12:00, 15:00, 18:00 during the day (with an instant alert for high-score offers)
+#   20:15 leaves fresh data for the 20:30 digest
+# Persistent: if the machine was off at a scheduled time, it runs on boot.
 [Unit]
-Description=job-radar: ingesta de ofertas
+Description=job-radar: job ingest
 
 [Timer]
 OnCalendar=*-*-* 09:05:00 Europe/Madrid

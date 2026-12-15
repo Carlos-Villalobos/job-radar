@@ -1,26 +1,26 @@
-# Diccionario de skills del radar, construido a partir de 226 descripciones reales de las familias de roles
-# que sigues (QA/SDET, data, IA) — octubre 2026. Entre paréntesis: % de esas ofertas que la mencionan.
+# Skills dictionary of the radar, built from 226 real descriptions of QA/SDET, data and AI offers (October 2026).
+# In parentheses: % of those offers that mention the skill.
 #
-# Formato de cada entrada:
-#   aliases:        formas de escribirla (minúsculas). Se buscan como palabra completa, sin importar mayúsculas:
-#                   "git" no aparece dentro de "github"; "java" no aparece dentro de "javascript".
-#   exclude:        términos que NO deben hacer que la skill cuente (ej. "no sql" no es "sql").
-#   regex:          patrones a mano, solo para skills ambiguas. Se usan además de los aliases.
-#   case_sensitive: si es true, las regex distinguen mayúsculas ("Go" ≠ "go").
+# Format of each entry:
+#   aliases:        ways to write it (lowercase). Searched as a whole word, case-insensitive:
+#                   "git" does not match inside "github"; "java" does not match inside "javascript".
+#   exclude:        terms that must NOT make the skill count (e.g. "no sql" is not "sql").
+#   regex:          hand-written patterns, only for ambiguous skills. Used in addition to the aliases.
+#   case_sensitive: if true, the regexes are case-sensitive ("Go" ≠ "go").
 #   category:       language | data | data_engineering | data_science | ai | bi | cloud_devops | qa | rpa | practices
 #
-# Excluidas a propósito:
-#   - C: genera falsos positivos ("exhibit A, exhibit B, exhibit C") y apenas aparece en tus roles.
-#   - "streaming", "batch", "shell": palabras demasiado genéricas fuera de contexto técnico.
-#   - "js"/"ts" como alias de JavaScript/TypeScript: "js" aparece dentro de "node.js".
+# Left out on purpose:
+#   - C: gives false positives ("exhibit A, exhibit B, exhibit C") and is hardly ever asked for in these roles.
+#   - "streaming", "batch", "shell": too generic outside a technical context.
+#   - "js"/"ts" as aliases of JavaScript/TypeScript: "js" appears inside "node.js".
 
-# ---------------------------------------------------------------- Lenguajes
+# ---------------------------------------------------------------- Languages
 python:        {category: language, aliases: [python, python3]}                                  # (34%)
 java:          {category: language, aliases: [java]}                                             # (16%)
 typescript:    {category: language, aliases: [typescript]}                                       # (12%)
 javascript:    {category: language, aliases: [javascript, ecmascript]}                           # (10%)
 c++:           {category: language, aliases: [c++, cpp]}                                         # (8%)
-ruby:          {category: language, aliases: [ruby, ruby on rails]}                              # (7%)  sin "rails": "guard rails"
+ruby:          {category: language, aliases: [ruby, ruby on rails]}                              # (7%)  without "rails": "guard rails"
 c#:            {category: language, aliases: [c#, csharp]}                                       # (5%)
 .net:          {category: language, aliases: [.net, dotnet, asp.net]}                            # (2%)
 kotlin:        {category: language, aliases: [kotlin]}                                           # (4%)
@@ -34,18 +34,18 @@ vba:           {category: language, aliases: [vba, excel macros, macros de excel
 go:                                                                                              # (5%)
   category: language
   aliases: [golang]
-  # "Go" solo como lenguaje dentro de una lista: "Python, Go, Rust" · "(Go)" · "Go/Java". Nunca "a long way to go".
+  # "Go" only as a language inside a list: "Python, Go, Rust" · "(Go)" · "Go/Java". Never "a long way to go".
   regex: ['(?<=[,(/] )Go\b', '(?<=[,(/])Go\b', '\bGo(?=\s*[,)/])']
   case_sensitive: true
 
 r:                                                                                               # (<1%)
   category: language
   aliases: [rstudio, r language, lenguaje r]
-  # "R" suelta en mayúscula, pero no "R&D" ni "R+D"
+  # A lone uppercase "R", but not "R&D" or "R+D"
   regex: ['(?<![\w&+])R(?![\w&+])']
   case_sensitive: true
 
-# ---------------------------------------------------------------- Bases de datos
+# ---------------------------------------------------------------- Databases
 sql:           {category: data, aliases: [sql, t-sql, tsql, pl/sql, plsql], exclude: [no sql, no-sql]}   # (19%)
 postgresql:    {category: data, aliases: [postgresql, postgres]}                                 # (5%)
 mysql:         {category: data, aliases: [mysql, mariadb]}                                       # (2%)
@@ -56,11 +56,11 @@ mongodb:       {category: data, aliases: [mongodb, mongo db]}                   
 redis:         {category: data, aliases: [redis]}                                                # (2%)
 elasticsearch: {category: data, aliases: [elasticsearch, elastic search, opensearch]}            # (1%)
 
-# ---------------------------------------------------------------- Ingeniería de datos
+# ---------------------------------------------------------------- Data engineering
 spark:                                                                                           # (4%)
   category: data_engineering
   aliases: [pyspark, apache spark, spark sql]
-  regex: ['\bSpark\b']          # con mayúscula: "spark innovation" (verbo) no cuenta
+  regex: ['\bSpark\b']          # uppercase: "spark innovation" (verb) does not count
   case_sensitive: true
 kafka:         {category: data_engineering, aliases: [kafka, apache kafka, confluent]}           # (4%)
 airflow:       {category: data_engineering, aliases: [airflow, apache airflow, mwaa]}            # (2%)
@@ -82,7 +82,7 @@ data quality:  {category: data_engineering, aliases: [data quality, calidad de d
 great expectations: {category: data_engineering, aliases: [great expectations, great_expectations]}
 duckdb:        {category: data_engineering, aliases: [duckdb]}
 
-# ---------------------------------------------------------------- Ciencia de datos y machine learning
+# ---------------------------------------------------------------- Data science and machine learning
 machine learning: {category: data_science, aliases: [machine learning, ml, aprendizaje automático, aprendizaje automatico]}  # (10%)
 deep learning: {category: data_science, aliases: [deep learning, aprendizaje profundo, neural networks, redes neuronales]}  # (3%)
 statistics:    {category: data_science, aliases: [statistics, statistical, estadística, estadistica]}  # (3%)
@@ -99,7 +99,7 @@ mlops:         {category: data_science, aliases: [mlops, ml ops]}               
 mlflow:        {category: data_science, aliases: [mlflow]}
 sagemaker:     {category: data_science, aliases: [sagemaker]}                                    # (1%)
 
-# ---------------------------------------------------------------- IA generativa
+# ---------------------------------------------------------------- Generative AI
 llm:           {category: ai, aliases: [llm, llms, large language model, large language models, genai, gen ai, generative ai, ia generativa]}  # (12%)
 rag:           {category: ai, aliases: [rag, retrieval augmented generation, retrieval-augmented generation]}  # (5%)
 langchain:     {category: ai, aliases: [langchain, langgraph]}                                   # (3%)
@@ -108,17 +108,17 @@ openai api:    {category: ai, aliases: [openai, gpt-4, gpt-4o, chatgpt api]}    
 hugging face:  {category: ai, aliases: [hugging face, huggingface]}                              # (1%)
 ai agents:     {category: ai, aliases: [ai agents, ai agent, agentic, agentes de ia, multi-agent]}
 
-# ---------------------------------------------------------------- BI y análisis
+# ---------------------------------------------------------------- BI and analytics
 power bi:      {category: bi, aliases: [power bi, powerbi]}                                      # (2%)
 tableau:       {category: bi, aliases: [tableau]}                                                # (2%)
 looker:        {category: bi, aliases: [looker, looker studio]}                                  # (1%)
 excel:                                                                                           # (4%)
   category: bi
   aliases: [microsoft excel, excel avanzado, advanced excel]
-  regex: ['\bExcel\b']          # con mayúscula: "where everyone can excel" (verbo) no cuenta
+  regex: ['\bExcel\b']          # uppercase: "where everyone can excel" (verb) does not count
   case_sensitive: true
 
-# ---------------------------------------------------------------- Cloud, DevOps y herramientas
+# ---------------------------------------------------------------- Cloud, DevOps and tools
 aws:           {category: cloud_devops, aliases: [aws, amazon web services]}                     # (20%)
 azure:         {category: cloud_devops, aliases: [azure, microsoft azure], exclude: [azure devops, azure boards, azure pipelines, azure test plans, azure repos]}                       # (15%)
 gcp:           {category: cloud_devops, aliases: [gcp, google cloud, google cloud platform]}     # (9%)
@@ -146,12 +146,12 @@ flask:         {category: cloud_devops, aliases: [flask]}
 react:                                                                                           # (12%)
   category: cloud_devops
   aliases: [reactjs, react.js, react native]
-  regex: ['\bReact\b']          # con mayúscula: "react to incidents" (verbo) no cuenta
+  regex: ['\bReact\b']          # uppercase: "react to incidents" (verb) does not count
   case_sensitive: true
 node.js:       {category: cloud_devops, aliases: [node.js, nodejs, node js]}                     # (9%)
 angular:       {category: cloud_devops, aliases: [angular]}                                      # (4%)
 
-# ---------------------------------------------------------------- QA y testing
+# ---------------------------------------------------------------- QA and testing
 test automation: {category: qa, aliases: [test automation, automated testing, automation testing, qa automation, automatización de pruebas, pruebas automatizadas, automated tests]}  # (4%)
 selenium:      {category: qa, aliases: [selenium, selenium webdriver, webdriver]}                # (2%)
 playwright:    {category: qa, aliases: [playwright]}                                             # (2%)
@@ -167,10 +167,10 @@ manual testing: {category: qa, aliases: [manual testing, pruebas manuales, explo
 regression testing: {category: qa, aliases: [regression testing, pruebas de regresión, pruebas de regresion, regression tests]}
 test management: {category: qa, aliases: [testrail, xray, zephyr, qtest, test plan, test plans, plan de pruebas]}  # (1%)
 istqb:         {category: qa, aliases: [istqb]}
-# Prácticas de QA que las ofertas nombran así
+# QA practices as the offers name them
 functional testing: {category: qa, aliases: [functional testing, functional tests, pruebas funcionales, testing funcional]}
 e2e testing:   {category: qa, aliases: [e2e, e2e testing, end-to-end testing, end to end testing, pruebas e2e, pruebas end to end, pruebas de extremo a extremo]}
-page object model: {category: qa, aliases: [page object model, page object pattern, page objects]}   # sin "pom": también es pom.xml de Maven
+page object model: {category: qa, aliases: [page object model, page object pattern, page objects]}   # without "pom": it is also Maven's pom.xml
 defect management: {category: qa, aliases: [defect management, defect tracking, bug tracking, defect lifecycle, gestión de defectos, gestion de defectos, root cause analysis, análisis de causa raíz, analisis de causa raiz]}
 test strategy: {category: qa, aliases: [test strategy, testing strategy, estrategia de pruebas, risk-based testing, risk based testing, pruebas basadas en riesgo]}
 test data management: {category: qa, aliases: [test data, test data management, datos de prueba, test environments, entornos de prueba]}
@@ -182,8 +182,8 @@ sonarqube:     {category: qa, aliases: [sonarqube]}
 # ---------------------------------------------------------------- RPA
 rpa:           {category: rpa, aliases: [rpa, robotic process automation, uipath, power automate, automation anywhere, blue prism]}
 
-# ---------------------------------------------------------------- Prácticas y herramientas de equipo
-agile:         {category: practices, aliases: [agile, scrum, kanban, metodologías ágiles, metodologias agiles]}  # (8%)  sin "ágil" suelto: también es adjetivo
+# ---------------------------------------------------------------- Team practices and tools
+agile:         {category: practices, aliases: [agile, scrum, kanban, metodologías ágiles, metodologias agiles]}  # (8%)  without "ágil" alone: it is also an adjective
 jira:          {category: practices, aliases: [jira]}
 azure devops:  {category: practices, aliases: [azure devops, azure boards, azure pipelines, azure test plans, azure repos, vsts]}                                            # (8%)
 confluence:    {category: practices, aliases: [confluence]}                                      # (3%)

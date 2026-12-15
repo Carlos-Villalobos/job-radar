@@ -1,522 +1,522 @@
 # job-radar
 
-Busca ofertas de empleo varias veces al día, las puntúa de 0 a 10 frente a tu perfil y te manda las buenas por un bot
-de Telegram. Desde el bot también eliges las empresas, los tipos de vacante y llevas el seguimiento de tus postulaciones.
+Looks for job offers several times a day, scores them from 0 to 10 against your profile and sends you the good ones
+through a Telegram bot. From the bot you also choose the companies, the kinds of job and the search language, and keep
+track of your applications.
 
-Funciona en **cualquier nube o en tu propio ordenador**: un Linux con systemd, o Docker. Viene preparado para buscar
-**en España y en remoto desde Europa**; para otro país cambia `filters` y `boards` en `config/sources.local.yaml`
-(las claves están explicadas en `config/sources.yaml`) y añade empresas de allí.
+It runs on **any cloud or on your own computer**: a Linux with systemd, or Docker. It comes ready to search **in Spain
+and remote from Europe, with English and Spanish words**. Pick the language with `/language en | es | both`. For another
+country, change `filters` and `boards` in `config/sources.local.yaml` (the keys are explained in `config/sources.yaml`)
+and add companies from there.
 
-**Contenido:** [Instalación](#instalación) · [Primeros pasos en el bot](#primeros-pasos-en-el-bot) ·
-[Empresas y vacantes](#cambiar-el-enfoque-y-las-empresas-desde-el-bot-sin-tocar-yaml) ·
-[Agente de n8n](#agente-de-n8n-opcional) · [Skills de Claude Code](#skills-de-claude-code-opcional) ·
-[Problemas frecuentes](#problemas-frecuentes) · [Cómo funciona por dentro](#cómo-funciona-por-dentro) ·
-[Uso responsable](#uso-responsable)
+**Contents:** [Setup](#setup) · [First steps in the bot](#first-steps-in-the-bot) ·
+[Companies, jobs and language](#change-the-companies-jobs-and-language-from-the-bot) ·
+[n8n agent](#n8n-agent-optional) · [Claude Code skills](#claude-code-skills-optional) ·
+[Troubleshooting](#troubleshooting) · [How it works inside](#how-it-works-inside) ·
+[Responsible use](#responsible-use)
 
-## Instalación
+## Setup
 
-1. Haz lo de [antes de empezar](#antes-de-empezar).
-2. Abre **solo tu opción** en [elige dónde instalarlo](#elige-dónde-instalarlo).
-3. Sigue con los [primeros pasos en el bot](#primeros-pasos-en-el-bot).
+1. Do [Before you start](#before-you-start).
+2. Open **only your option** in [Choose where to run it](#choose-where-to-run-it).
+3. Continue with the [first steps in the bot](#first-steps-in-the-bot).
 
-### Antes de empezar
+### Before you start
 
-#### Tu bot de Telegram (5 minutos)
+#### Create your Telegram bot (5 minutes)
 
-1. En Telegram, abre **@BotFather** → `/newbot` → elige nombre y usuario. Te da un **token** (`123456:ABC…`).
-   Es una contraseña: no lo pegues en chats ni en el código, solo en el archivo `.env` del servidor.
-2. Escribe cualquier cosa a tu bot nuevo (por ejemplo `/start`).
-3. Tu **chat id**: abre en el navegador `https://api.telegram.org/bot<TOKEN>/getUpdates` (con tu token en lugar
-   de `<TOKEN>`) y busca `"chat":{"id":123456789` → ese número es tu chat id.
+1. In Telegram, open **@BotFather** → `/newbot` → choose a name and a username. It gives you a **token** (`123456:ABC…`).
+   It is a password: do not paste it in chats or in the code, only in the `.env` file of the machine.
+2. Write anything to your new bot (for example `/start`).
+3. Your **chat id**: open `https://api.telegram.org/bot<TOKEN>/getUpdates` in the browser (with your token instead of
+   `<TOKEN>`) and look for `"chat":{"id":123456789` → that number is your chat id.
 
-El bot solo atiende a ese chat id: nadie más puede usarlo.
+The bot only answers that chat id: nobody else can use it.
 
-#### Opcionales (puedes añadirlos después)
+#### Optional (you can add them later)
 
-| Qué | Para qué | Dónde se consigue |
+| What | What for | Where to get it |
 |---|---|---|
-| Contraseña de aplicación de Gmail | Leer las alertas de empleo de LinkedIn de tu correo (solo lectura) | myaccount.google.com/apppasswords (necesita verificación en 2 pasos) |
-| Clave de Gemini | Redactar mensajes en `/formulario` | aistudio.google.com → *Get API key* (plan gratuito) |
-| Agente de n8n | Hablarle al bot en lenguaje normal | Ver [Agente de n8n](#agente-de-n8n-opcional) |
+| Gmail app password | Read the LinkedIn job alerts in your email (read-only) | myaccount.google.com/apppasswords (needs 2-step verification) |
+| Gemini key | Write messages in `/form` | aistudio.google.com → *Get API key* (free tier) |
+| n8n agent | Talk to the bot in plain language | See [n8n agent](#n8n-agent-optional) |
 
-### Elige dónde instalarlo
+### Choose where to run it
 
-Pulsa en una para abrirla. A, B, C y E siguen después con el [paso común en Linux](#paso-común-en-linux-ubuntu); D no lo necesita.
+Click one to open it. A, B, C and E then continue with the [Linux steps](#linux-steps-ubuntu); D does not need them.
 
 <details>
-<summary><b>A. Oracle Cloud (Always Free)</b> — gratis si hay máquinas libres en tu región · funciona 24 h</summary>
+<summary><b>A. Oracle Cloud (Always Free)</b> — free if your region has machines available · runs 24/7</summary>
 
-1. Crea la cuenta en **cloud.oracle.com** (pide tarjeta para verificar; no cobra en *Always Free*).
-   **La región de inicio (home region) no se puede cambiar después** y las máquinas gratis solo se crean en ella:
-   elige la más cercana (p. ej. *Spain Central (Madrid)*).
+1. Create the account at **cloud.oracle.com** (it asks for a card to verify you; *Always Free* is not charged).
+   **The home region cannot be changed later** and the free machines can only be created there: choose the closest one
+   (e.g. *Spain Central (Madrid)*).
 2. *Compute → Instances → Create instance*:
    - **Image**: Canonical Ubuntu 24.04.
-   - **Shape**: *Ampere* → `VM.Standard.A1.Flex` con **1 OCPU y 6 GB** (dentro de lo gratis). La `E2.1.Micro`
-     (1 GB) también es gratis pero va justa: si la usas, añade swap (ver [paso común](#paso-común-en-linux-ubuntu)).
-   - **SSH keys**: *Generate a key pair* y descarga la clave privada (o sube tu `~/.ssh/id_ed25519.pub`).
-   - Si sale **"Out of capacity"**: no hay ARM libres ahora en tu región. Reintenta más tarde (a otras horas suele
-     haber) o prueba otro *Availability Domain*.
-3. Conéctate: `ssh -i clave-descargada.key ubuntu@IP_PUBLICA` (si se queja de permisos: `chmod 600 clave-descargada.key`).
-4. **No hace falta abrir ningún puerto**: el bot solo hace conexiones de salida a Telegram. Deja la red como viene
-   (solo SSH, puerto 22).
-5. Sigue con el [paso común en Linux](#paso-común-en-linux-ubuntu).
+   - **Shape**: *Ampere* → `VM.Standard.A1.Flex` with **1 OCPU and 6 GB** (within the free tier). `E2.1.Micro` (1 GB) is
+     also free but tight: if you use it, add swap (see the [Linux steps](#linux-steps-ubuntu)).
+   - **SSH keys**: *Generate a key pair* and download the private key (or upload your `~/.ssh/id_ed25519.pub`).
+   - If you get **"Out of capacity"**: there are no free ARM machines in your region right now. Try again later or in
+     another *Availability Domain*.
+3. Connect: `ssh -i downloaded-key.key ubuntu@PUBLIC_IP` (if it complains about permissions: `chmod 600 downloaded-key.key`).
+4. **You do not need to open any port**: the bot only makes outgoing connections to Telegram. Leave the network as it
+   is (only SSH, port 22).
+5. Continue with the [Linux steps](#linux-steps-ubuntu).
 
 </details>
 
 <details>
-<summary><b>B. AWS EC2</b> — mira la capa gratuita y los precios actuales · funciona 24 h</summary>
+<summary><b>B. AWS EC2</b> — check the current free tier and prices · runs 24/7</summary>
 
-1. Consola de AWS → **EC2 → Launch instance** (elige tu región arriba a la derecha, p. ej. *eu-south-2 Spain*):
+1. AWS console → **EC2 → Launch instance** (choose your region at the top right, e.g. *eu-south-2 Spain*):
    - **AMI**: Ubuntu Server 24.04 LTS.
-   - **Tipo**: `t3.micro` o `t4g.micro` (1 GB: añade swap en el paso común) o `t4g.small` (2 GB, más holgado).
-   - **Key pair**: crea uno y descarga el `.pem`.
-   - **Network / Security group**: solo **SSH (22)**, idealmente *My IP*. No abras más puertos.
+   - **Type**: `t3.micro` or `t4g.micro` (1 GB: add swap in the Linux steps) or `t4g.small` (2 GB, roomier).
+   - **Key pair**: create one and download the `.pem`.
+   - **Network / Security group**: only **SSH (22)**, ideally *My IP*. Do not open more ports.
    - **Storage**: 20 GB.
-2. Conéctate: `chmod 600 tu-clave.pem && ssh -i tu-clave.pem ubuntu@IP_PUBLICA`.
-3. Sigue con el [paso común en Linux](#paso-común-en-linux-ubuntu).
-4. Opcional, para gastar menos: *Instance Scheduler* o una regla de EventBridge que la encienda a las 09:00 y la
-   apague a las 21:00. Los horarios de job-radar ya caben en esa franja y, si estaba apagada a una hora programada,
-   la tarea se ejecuta al arrancar.
+2. Connect: `chmod 600 your-key.pem && ssh -i your-key.pem ubuntu@PUBLIC_IP`.
+3. Continue with the [Linux steps](#linux-steps-ubuntu).
+4. Optional, to spend less: *Instance Scheduler* or an EventBridge rule that turns it on at 09:00 and off at 21:00. The
+   job-radar schedule already fits in that window and, if the machine was off at a scheduled time, the task runs on boot.
 
 </details>
 
 <details>
-<summary><b>C. Mac con OrbStack</b> — sin servidor que pagar · solo con el Mac encendido y sin dormir</summary>
+<summary><b>C. Mac with OrbStack</b> — no server to pay for · only while the Mac is awake</summary>
 
-OrbStack crea máquinas Linux ligeras dentro del Mac (con systemd, igual que un servidor).
+OrbStack creates light Linux machines inside the Mac (with systemd, just like a server).
 
-1. Instala OrbStack: **orbstack.dev** (o `brew install orbstack`) y ábrelo una vez.
-2. En la Terminal del Mac:
+1. Install OrbStack: **orbstack.dev** (or `brew install orbstack`) and open it once.
+2. In the Mac's Terminal:
 
    ```bash
    orb create ubuntu:24.04 job-radar
-   orb -m job-radar          # entras en la máquina Linux
+   orb -m job-radar          # you enter the Linux machine
    ```
 
-3. Sigue con el [paso común en Linux](#paso-común-en-linux-ubuntu) (dentro de esa máquina).
-4. Para que funcione, el Mac debe estar **encendido y sin dormir**: *Ajustes → Batería / Energía → evitar
-   reposo automático* (o `caffeinate -s` mientras lo uses). Si el Mac duerme a una hora programada, la tarea se
-   ejecuta al despertar.
+3. Continue with the [Linux steps](#linux-steps-ubuntu) (inside that machine).
+4. The Mac must be **on and awake**: *Settings → Battery / Energy → prevent automatic sleeping* (or `caffeinate -s` while
+   you use it). If the Mac sleeps at a scheduled time, the task runs when it wakes up.
 
-¿Prefieres contenedores? OrbStack también trae Docker: usa la opción D.
+Prefer containers? OrbStack also includes Docker: use option D.
 
 </details>
 
 <details>
-<summary><b>D. Docker (cualquier sitio)</b> — Mac, Windows, Linux o NAS</summary>
+<summary><b>D. Docker (anywhere)</b> — Mac, Windows, Linux or NAS</summary>
 
-Sirve en Mac (OrbStack o Docker Desktop), Linux o Windows (Docker Desktop con WSL). Necesitas `git` y Docker.
+Works on Mac (OrbStack or Docker Desktop), Linux or Windows (Docker Desktop with WSL). You need `git` and Docker.
 
 ```bash
 git clone https://github.com/Carlos-Villalobos/job-radar.git job-radar && cd job-radar
-cp .env.example .env && nano .env                  # mínimo: TELEGRAM_BOT_TOKEN y TELEGRAM_CHAT_ID («Tu bot de Telegram»)
+cp .env.example .env && nano .env                  # at least TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID
 cp config/profile.example.yaml config/profile.yaml && nano config/profile.yaml
 mkdir -p data
-docker compose up -d --build                       # bot + tareas programadas
-docker compose run --rm bot python -m job_radar ingest     # primera búsqueda ahora, sin esperar al horario
+docker compose up -d --build                       # bot + scheduled tasks
+docker compose run --rm bot python -m job_radar ingest     # first search now, without waiting for the schedule
 ```
 
-Crea `.env` **antes** del `docker compose up`: si no existe, Docker crea una carpeta con ese nombre y el bot no arranca.
+Create `.env` **before** `docker compose up`: if it does not exist, Docker creates a folder with that name and the bot
+does not start.
 
-Qué se levanta (`docker-compose.yml`):
+What it starts (`docker-compose.yml`):
 
-| Servicio | Qué hace |
+| Service | What it does |
 |---|---|
-| `bot` | El bot de Telegram y la API para n8n (puerto 8765, solo dentro de la red de Docker) |
-| `cron` | Ingesta a las 09:05, 12:00, 15:00, 18:00 y 20:15; digest a las 09:30 y 20:30 (hora de Madrid) |
-| `n8n` | Opcional (`--profile n8n`): el agente para hablarle en lenguaje normal |
+| `bot` | The Telegram bot and the API for n8n (port 8765, only inside Docker's network) |
+| `cron` | Ingest at 09:05, 12:00, 15:00, 18:00 and 20:15; digest at 09:30 and 20:30 (Madrid time) |
+| `n8n` | Optional (`--profile n8n`): the agent to talk to the bot in plain language |
 
-Tus datos quedan fuera de los contenedores, en la carpeta del proyecto: `data/` (la base), `config/` (perfil,
-empresas y familias) y `.env`. Actualizar no los toca.
+Your data stays outside the containers, in the project folder: `data/` (the database), `config/` (profile, companies and
+families) and `.env`. Updating does not touch them.
 
-| Tarea | Comando |
+| Task | Command |
 |---|---|
-| Logs | `docker compose logs -f bot` (o `cron`) |
-| Actualizar | `git pull && docker compose up -d --build` |
-| Parar | `docker compose down` |
-| Aplicar cambios del `.env` | `docker compose up -d --force-recreate` |
-| Otra zona horaria | `docker compose build --build-arg TZ=America/Mexico_City && docker compose up -d` |
+| Logs | `docker compose logs -f bot` (or `cron`) |
+| Update | `git pull && docker compose up -d --build` |
+| Stop | `docker compose down` |
+| Apply changes in `.env` | `docker compose up -d --force-recreate` |
+| Another time zone | `docker compose build --build-arg TZ=America/Mexico_City && docker compose up -d` |
 
-En un Mac el bot solo funciona mientras el Mac está encendido y sin dormir (ver opción C).
+On a Mac the bot only works while the Mac is on and awake (see option C).
 
 </details>
 
 <details>
-<summary><b>E. Otra nube o un ordenador con Linux</b> — Google Cloud, Azure, Hetzner, mini PC, Raspberry Pi…</summary>
+<summary><b>E. Another cloud or a Linux computer</b> — Google Cloud, Azure, Hetzner, mini PC, Raspberry Pi…</summary>
 
-Google Cloud, Azure, Hetzner, un mini PC, una Raspberry Pi… Sirve cualquier máquina que cumpla esto:
+Any machine that meets this will do:
 
-- **Ubuntu 24.04** (u otro Linux de 64 bits con systemd) y 1 GB de RAM; mejor 2 GB o más para `/formulario`.
-- Conexión **de salida** a internet. No hay que abrir puertos, salvo SSH (22) si es remota.
+- **Ubuntu 24.04** (or another 64-bit Linux with systemd) and 1 GB of RAM; better 2 GB or more for `/form`.
+- **Outgoing** internet access. No ports to open, besides SSH (22) if it is remote.
 
-Entra en ella y sigue el [paso común en Linux](#paso-común-en-linux-ubuntu). Los comandos son para Ubuntu: en otras
-distribuciones cambia `apt` por su gestor de paquetes, o usa la opción D.
+Log in and follow the [Linux steps](#linux-steps-ubuntu). The commands are for Ubuntu: on other distributions replace
+`apt` with its package manager, or use option D.
 
 </details>
 
-### Paso común en Linux (Ubuntu)
+### Linux steps (Ubuntu)
 
 <details>
-<summary><b>Ver los pasos</b> — solo para las opciones A, B, C y E</summary>
+<summary><b>Show the steps</b> — only for options A, B, C and E</summary>
 
-Todo esto se hace **en el servidor** (o en la máquina de OrbStack), como el usuario normal (`ubuntu` o el tuyo).
+All of this is done **on the server** (or in the OrbStack machine), as the regular user (`ubuntu` or yours).
 
-#### 1. Sistema y swap
+#### 1. System and swap
 
 ```bash
 sudo apt update && sudo apt install -y git
-curl -LsSf https://astral.sh/uv/install.sh | sh && source ~/.local/bin/env    # uv: instala Python y paquetes
+curl -LsSf https://astral.sh/uv/install.sh | sh && source ~/.local/bin/env    # uv: installs Python and packages
 
-# Solo si la máquina tiene 1-2 GB de RAM: 2 GB de swap
+# Only if the machine has 1-2 GB of RAM: 2 GB of swap
 sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
 echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 ```
 
-#### 2. Código y dependencias
+#### 2. Code and dependencies
 
 ```bash
 git clone https://github.com/Carlos-Villalobos/job-radar.git ~/job-radar && cd ~/job-radar
 uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -e ".[dev]"
-sudo .venv/bin/playwright install-deps chromium && .venv/bin/playwright install chromium   # para /formulario
+sudo .venv/bin/playwright install-deps chromium && .venv/bin/playwright install chromium   # for /form
 ```
 
-#### 3. Tus claves (`.env`) y tu perfil
+#### 3. Your keys (`.env`) and your profile
 
 ```bash
-install -m 600 .env.example .env      # copia con permisos solo para ti
-nano .env                             # mínimo: TELEGRAM_BOT_TOKEN y TELEGRAM_CHAT_ID («Tu bot de Telegram»)
+install -m 600 .env.example .env      # a copy only you can read
+nano .env                             # at least TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID
 cp config/profile.example.yaml config/profile.yaml
-nano config/profile.yaml              # tu nota mínima, ciudades, idiomas, horas… (lo de las familias se cambia luego desde el bot)
+nano config/profile.yaml              # minimum score, cities, languages, hours… (families are changed later from the bot)
 ```
 
-#### 4. Comprobar y dejarlo funcionando solo
+#### 4. Check it and leave it running
 
 ```bash
-.venv/bin/python -m pytest -q                      # todo en verde
-.venv/bin/python -m job_radar ingest               # primera búsqueda (unos minutos)
-.venv/bin/python -m job_radar stats                # cuántas ofertas trajo
-./scripts/install_systemd.sh                       # ingesta 09:05-20:15, digest 09:30 y 20:30, y el bot siempre activo
+.venv/bin/python -m pytest -q                      # all green
+.venv/bin/python -m job_radar ingest               # first search (a few minutes)
+.venv/bin/python -m job_radar stats                # how many offers it brought
+./scripts/install_systemd.sh                       # ingest 09:05-20:15, digest 09:30 and 20:30, and the bot always on
 ```
 
-Escribe `/ayuda` a tu bot: si responde, está listo. Sigue en [Primeros pasos en el bot](#primeros-pasos-en-el-bot).
+Write `/help` to your bot: if it answers, it is ready. Go to [First steps in the bot](#first-steps-in-the-bot).
 
-| Tarea | Comando |
+| Task | Command |
 |---|---|
-| Ver si el bot está vivo | `systemctl status job-radar-bot` |
-| Logs | `journalctl -u job-radar-bot -n 50 --no-pager` (o `job-radar-ingest`, `job-radar-digest`) |
-| Próximas ejecuciones | `systemctl list-timers 'job-radar-*'` |
-| Actualizar el código | `cd ~/job-radar && git pull && uv pip install --python .venv/bin/python -e ".[dev]" && sudo systemctl restart job-radar-bot` |
-| Cambiar horarios o zona horaria | edita `OnCalendar` en `deploy/systemd/*.timer` (vienen en hora de Madrid) y repite `./scripts/install_systemd.sh` |
-| Quitarlo todo | `./scripts/install_systemd.sh uninstall` |
-| Mover a otra máquina | copia `data/`, `.env` y `config/` (tus empresas, familias y perfil); el resto se reinstala con estos pasos |
+| Is the bot alive? | `systemctl status job-radar-bot` |
+| Logs | `journalctl -u job-radar-bot -n 50 --no-pager` (or `job-radar-ingest`, `job-radar-digest`) |
+| Next runs | `systemctl list-timers 'job-radar-*'` |
+| Update the code | `cd ~/job-radar && git pull && uv pip install --python .venv/bin/python -e ".[dev]" && sudo systemctl restart job-radar-bot` |
+| Change the schedule or time zone | edit `OnCalendar` in `deploy/systemd/*.timer` (Madrid time by default) and run `./scripts/install_systemd.sh` again |
+| Remove everything | `./scripts/install_systemd.sh uninstall` |
+| Move to another machine | copy `data/`, `.env` and `config/` (your companies, families and profile); reinstall the rest with these steps |
 
 </details>
 
-## Primeros pasos en el bot
+## First steps in the bot
 
-Casi todo se hace hablando con tu bot:
+Almost everything is done by talking to your bot:
 
-1. **Tu CV**: mándalo en **PDF** (lo usa `/formulario`) y, si quieres que el agente lo adapte a ofertas, en
-   **.txt** con el pie de foto `es` o `en` (o llamado `cv_es.txt` / `cv_en.txt`). `/cv` dice cuáles tiene.
-2. **Qué vacantes buscas**: `/familias` muestra los tipos de vacante (QA, automatización, Python/Backend, IA,
-   desarrollo…). Marca los tuyos: `/familia qa_sdet objetivo` (+5 puntos) o `adyacente` (+3); el resto, `fuera`.
-   Añade o quita palabras: `/familia qa_sdet titulos + playwright`. Más ejemplos con `/familias`.
-3. **Dónde buscar**: `/empresas` lista las empresas (🗑 para borrar). Para añadir una: `/empresa Nombre URL` con
-   la página de empleo de la empresa (Greenhouse, Lever, Ashby, Workday, Eightfold, Amazon o cualquier web con
-   sitemap de vacantes).
-4. Portales de empleo generales (Remotive, Jobicy, Getonboard, RemoteOK; también USAL y ECYL para Castilla y León):
-   vienen en `config/sources.yaml`. Para cambiarlos, crea `config/sources.local.yaml` con solo lo que cambies, p. ej.
-   `boards: {enabled: [remotive, jobicy, usal]}`. Eso, y lo personal de `config/profile.yaml`
-   (ciudades, idiomas, salario, horas), es lo que todavía se cambia en un archivo.
-5. `/actualizar` busca ya; `/pendientes` enseña lo encontrado. Cada día a las 09:30 y 20:30 te llega el resumen.
+1. **Your CV**: send it as a **PDF** (used by `/form`) and, if you want the agent to adapt it to offers, as **.txt** with
+   the caption `es` or `en` (or named `cv_es.txt` / `cv_en.txt`). `/cv` says which ones it has.
+2. **Language of the search**: `/language en`, `/language es` or `/language both` (the default).
+3. **Which jobs you want**: `/families` shows the kinds of job (QA, automation, Python/Backend, AI, development…). Mark
+   yours: `/family qa_sdet target` (+5 points) or `adjacent` (+3); the rest, `out`. Add or remove words:
+   `/family qa_sdet titles + playwright`. More examples in `/families`.
+4. **Where to search**: `/companies` lists the companies (🗑 to delete). To add one: `/company Name URL` with the
+   company's careers page (Greenhouse, Lever, Ashby, Workday, Eightfold, Amazon or any site with a jobs sitemap).
+5. General job boards (Remotive, Jobicy, Getonboard, RemoteOK; also USAL and ECYL for Castilla y León, Spain) are in
+   `config/sources.yaml`. To change them, create `config/sources.local.yaml` with only what you change, e.g.
+   `boards: {enabled: [remotive, jobicy, usal]}`. That, and the personal part of `config/profile.yaml` (cities,
+   languages you speak, salary, hours), is what you still change in a file.
+6. `/update` searches now; `/pending` shows what was found. The digest arrives every day at 09:30 and 20:30.
 
-## Cambiar el enfoque y las empresas desde el bot (sin tocar YAML)
+## Change the companies, jobs and language from the bot
 
-| En el bot | Qué hace | Dónde se guarda (fuera de git) |
+| In the bot | What it does | Where it is saved (not in git) |
 |---|---|---|
-| `/empresas` | Lista tus empresas con las vacantes guardadas de cada una; 🗑 para borrar (pide confirmación) | `config/empresas.yaml` |
-| `/empresa Nombre URL` | Detecta el portal (Greenhouse, Lever, Ashby, Workday, Eightfold, Amazon, sitemap…), prueba que responde y la añade | `config/empresas.yaml` |
-| `/familias` (`/familias qa_sdet`) | Las familias de vacantes, sus títulos y búsquedas, y si son ⭐ objetivo, ➕ adyacente o fuera | — |
-| `/familia qa_sdet titulos + playwright` | Añade (`+`) o quita (`-`) títulos, `excluir` o `busquedas`; `general` = los de ninguna familia; una familia nueva se crea al darle títulos | `config/roles.local.yaml` |
-| `/familia qa_sdet objetivo` · `adyacente` · `fuera` · `borrar` | Cuánto puntúa la familia (o la borra) | `config/profile.yaml` |
+| `/companies` | Lists your companies with the saved jobs of each one; 🗑 to delete (asks first) | `config/empresas.yaml` |
+| `/company Name URL` | Detects the portal (Greenhouse, Lever, Ashby, Workday, Eightfold, Amazon, sitemap…), checks that it answers and adds it | `config/empresas.yaml` |
+| `/families` (`/families qa_sdet`) | The job families, their titles and searches, and whether they are ⭐ target, ➕ adjacent or out | — |
+| `/family qa_sdet titles + playwright` | Adds (`+`) or removes (`-`) titles, `exclude` or `searches`; `general` = those of no family; a new family is created when you give it titles | `config/roles.local.yaml` |
+| `/family qa_sdet target` · `adjacent` · `out` · `delete` | How much the family scores (or deletes it) | `config/profile.yaml` |
+| `/language en` · `es` · `both` | Language of the words used to search and to filter titles | `config/roles.local.yaml` |
 
-`config/sources.yaml` y `config/roles.yaml` (en git) son solo el punto de partida: la primera vez se copian a esos
-archivos y desde entonces mandan los tuyos. Así `git pull` nunca choca con lo que cambies en el bot. El filtro de
-títulos de la ingesta sale de los títulos de todas las familias más los de `general`. Las pruebas usan copias fijas
-(`tests/fixtures/roles.yaml`), así que cambiar tus familias no las rompe.
+`config/sources.yaml` and `config/roles.yaml` (in git) are only the starting point: the first time they are copied to
+those files and from then on yours win. That way `git pull` never clashes with what you change in the bot.
 
-## Agente de n8n (opcional)
+**How the language works:** `only_in` in `config/roles.yaml` lists the words that belong to one language (`pruebas`,
+`desarrollador` / `test engineer`, `developer`). They are skipped when you do not search in it. Words used in both (`qa`,
+`rpa`, `python`, `devops`…) always count. The LinkedIn alerts come as you set them up on LinkedIn, in any language.
+
+**The original Spanish commands still work** (`/pendientes`, `/empresas`, `/familia qa_sdet titulos + x`, `945 postulada`…).
+
+## n8n agent (optional)
 
 <details>
-<summary><b>Ver cómo montarlo</b> — para hablarle al bot en lenguaje normal</summary>
+<summary><b>Show how to set it up</b> — talk to the bot in plain language</summary>
 
-Sin n8n, el texto libre que mandas al bot se busca por nombre. Con n8n, un agente de IA lo entiende ("¿qué tengo
-pendiente de 7 o más?", "adapta mi CV a la 945") y consulta job-radar para responder.
+Without n8n, the free text you send to the bot is searched by name. With n8n, an AI agent understands it ("what do I
+have pending with 7 or more?", "adapt my CV to 945") and queries job-radar to answer.
 
 ```
 Telegram → bot ──POST {"text": "..."}──→ n8n: Webhook → AI Agent → Respond to Webhook {"output": "..."}
-                                                         └─ herramientas HTTP ──→ API de job-radar (puerto 8765)
+                                                         └─ HTTP tools ──→ job-radar API (port 8765)
 ```
 
-**1. Arrancar n8n**
+**1. Start n8n**
 
-- Con Docker (opción D): `docker compose --profile n8n up -d`. Desde n8n la API es `http://bot:8765`.
-- En un servidor Linux (opciones A, B, C y E), instala Docker (`curl -fsSL https://get.docker.com | sh`) y:
+- With Docker (option D): `docker compose --profile n8n up -d`. From n8n the API is `http://bot:8765`.
+- On a Linux machine (options A, B, C and E), install Docker (`curl -fsSL https://get.docker.com | sh`) and:
 
   ```bash
   sudo docker run -d --name n8n --restart unless-stopped -p 127.0.0.1:5678:5678 \
     --add-host host.docker.internal:host-gateway -v n8n_data:/home/node/.n8n docker.n8n.io/n8nio/n8n
   ```
 
-  Desde n8n la API es `http://host.docker.internal:8765`.
+  From n8n the API is `http://host.docker.internal:8765`.
 
-Abrir el editor de n8n: en Docker local, `http://localhost:5678`. En un servidor, desde tu ordenador:
-`ssh -L 5678:localhost:5678 ubuntu@IP_PUBLICA` y luego `http://localhost:5678`. n8n no queda expuesto a internet.
+To open the n8n editor: with local Docker, `http://localhost:5678`. On a server, from your computer:
+`ssh -L 5678:localhost:5678 ubuntu@PUBLIC_IP` and then `http://localhost:5678`. n8n is not exposed to the internet.
 
-**2. Un token secreto compartido.** Genera uno (`openssl rand -hex 24`) y ponlo en `.env` como `N8N_CHAT_TOKEN`.
-Con él, el bot abre la API y la API solo responde a quien lo envía en la cabecera `X-Job-Radar-Token`.
+**2. A shared secret token.** Generate one (`openssl rand -hex 24`) and put it in `.env` as `N8N_CHAT_TOKEN`. With it the
+bot opens the API, and the API only answers whoever sends it in the `X-Job-Radar-Token` header.
 
-**3. El workflow en n8n**
+**3. The n8n workflow** (the API's paths and fields are in Spanish)
 
-| Nodo | Configuración |
+| Node | Settings |
 |---|---|
-| **Webhook** | Método POST, ruta `job-radar`. *Authentication*: Header Auth, nombre `X-Job-Radar-Token`, valor tu token. *Respond*: Using 'Respond to Webhook' Node. |
-| **AI Agent** | *Prompt*: `{{ $json.body.text }}`. *Chat model*: Google Gemini (clave de AI Studio) u otro. *System message*: abajo. |
-| **Herramientas** (*HTTP Request Tool*, conectadas al agente) | Todas con la misma credencial Header Auth y la URL base del paso 1. Mínimo: `buscar_db` (GET `/buscar`, query `q` y `min`), `ver_oferta` (GET `/oferta`, query `n`), `pendientes` (GET `/top`), `postuladas` (GET `/postuladas`), `mi_cv` (GET `/cv`, query `lang`). Opcionales: `empresa` (GET `/empresa`, query `nombre` y `q`), `cambiar_estado` (POST `/estado`), `empresa_nueva` (POST `/empresa_nueva`). La lista completa está al principio de `src/job_radar/api.py`. |
+| **Webhook** | Method POST, path `job-radar`. *Authentication*: Header Auth, name `X-Job-Radar-Token`, value your token. *Respond*: Using 'Respond to Webhook' Node. |
+| **AI Agent** | *Prompt*: `{{ $json.body.text }}`. *Chat model*: Google Gemini (AI Studio key) or another one. *System message*: below. |
+| **Tools** (*HTTP Request Tool*, connected to the agent) | All with the same Header Auth credential and the base URL of step 1. At least: `search_db` (GET `/buscar`, query `q` and `min`), `show_offer` (GET `/oferta`, query `n`), `pending` (GET `/top`), `applied` (GET `/postuladas`), `my_cv` (GET `/cv`, query `lang`). Optional: `company` (GET `/empresa`, query `nombre` and `q`), `change_status` (POST `/estado`), `new_company` (POST `/empresa_nueva`). The full list is at the top of `src/job_radar/api.py`. |
 | **Respond to Webhook** | *Respond with*: JSON → `{"output": {{ JSON.stringify($json.output) }}}` |
 
-*System message* de partida:
+A *system message* to start with:
 
-> Eres el asistente de búsqueda de empleo de job-radar. Responde en español, breve. Usa las herramientas para
-> consultar la base: nunca inventes vacantes, números ni datos. Cada oferta trae `texto` (HTML ya formateado):
-> muéstralo tal cual. Para adaptar el CV a una oferta, lee la oferta con `ver_oferta` y el CV con `mi_cv`
-> (en el idioma de la oferta); reordena y reformula solo hechos del CV y marca con [FALTA] lo que no esté.
-> No cambies estados ni añadas empresas si no te lo piden.
+> You are job-radar's job search assistant. Answer briefly, in the user's language. Use the tools to query the database:
+> never make up jobs, numbers or data. Each offer carries `texto` (HTML already formatted): show it as is. To adapt the CV
+> to an offer, read the offer with `show_offer` and the CV with `my_cv` (in the offer's language); only reorder and
+> rephrase facts from the CV and mark what is not there with [MISSING]. Do not change statuses or add companies unless
+> asked.
 
-**4. Conectar el bot.** Activa el workflow y copia su *Production URL* en `.env` como `N8N_CHAT_URL`:
+**4. Connect the bot.** Activate the workflow and copy its *Production URL* to `.env` as `N8N_CHAT_URL`:
 
-- Docker (opción D): `http://n8n:5678/webhook/job-radar`, y `docker compose up -d --force-recreate bot`.
-- Servidor (A, B, C y E): `http://localhost:5678/webhook/job-radar`, y `sudo systemctl restart job-radar-bot`.
+- Docker (option D): `http://n8n:5678/webhook/job-radar`, and `docker compose up -d --force-recreate bot`.
+- Linux (A, B, C and E): `http://localhost:5678/webhook/job-radar`, and `sudo systemctl restart job-radar-bot`.
 
-Prueba: escribe al bot algo que no sea un comando ("¿qué tengo pendiente?"). Si n8n falla, el bot hace una búsqueda
-por nombre y deja el motivo en los logs (`journalctl -u job-radar-bot | grep n8n` o `docker compose logs bot`).
+Try it: write something that is not a command ("what do I have pending?"). If n8n fails, the bot searches by name and
+leaves the reason in the logs (`journalctl -u job-radar-bot | grep n8n` or `docker compose logs bot`).
 
 </details>
 
-## Skills de Claude Code (opcional)
+## Claude Code skills (optional)
 
 <details>
-<summary><b>Ver cómo usarlas</b> — puntuar ofertas, adaptar el CV y responder formularios</summary>
+<summary><b>Show how to use them</b> — score offers, adapt the CV and answer forms</summary>
 
-Si abres esta carpeta en Claude Code, tienes tres ayudas que trabajan con tu CV en tu ordenador. El bot no las
-necesita.
+If you open this folder in Claude Code, you get three helpers that work with your CV on your computer. The bot does not
+need them.
 
-| Skill | Pídele, por ejemplo |
+| Skill | Ask, for example |
 |---|---|
-| `job-fit-scorer` | "¿Me conviene esta oferta?" y pega la descripción: nota de 0 a 10 con evidencias |
-| `resume-tailor` | "Adapta mi CV a esta oferta": solo reordena y reformula hechos, y lista lo que te falta |
-| `application-answers` | "Responde estas preguntas del formulario": las de visado, salario y similares te las deja a ti |
+| `job-fit-scorer` | "Is this job a good fit?" and paste the description: a 0 to 10 score with evidence |
+| `resume-tailor` | "Adapt my CV to this offer": it only reorders and rephrases facts, and lists what you lack |
+| `application-answers` | "Answer these form questions": those about visa, salary and the like are left to you |
 
-Prepara tus datos una vez y cambia cada `[RELLENAR]` (`-n` evita pisar lo que ya tengas):
+Prepare your data once and replace each `[FILL IN]` (`-n` avoids overwriting what you already have):
 
 ```bash
 cp -Rn templates/personal .
 ```
 
-| Archivo | Qué pones |
+| File | What goes in it |
 |---|---|
-| `personal/01_RESUMES/master_resume.md` | Tu CV completo |
-| `personal/00_PROFILE/profile.yaml` | Perfil y habilidades que puedas demostrar |
-| `personal/00_PROFILE/experience_evidence.md` | Logros con su prueba |
-| `personal/00_PROFILE/busqueda.yaml` | Qué trabajo aceptas |
+| `personal/01_RESUMES/master_resume.md` | Your full CV |
+| `personal/00_PROFILE/profile.yaml` | Profile and skills you can prove |
+| `personal/00_PROFILE/experience_evidence.md` | Achievements with their proof |
+| `personal/00_PROFILE/job_search.yaml` | Which jobs you accept |
 
-`personal/` no se sube a git. Claude Code sí envía a Anthropic lo que lee para responderte. Los borradores se
-guardan en `personal/03_APPLICATIONS/` y nunca se envía nada: revisas y postulas tú.
+`personal/` is not uploaded to git. Claude Code does send Anthropic what it reads in order to answer you. Drafts are
+saved in `personal/03_APPLICATIONS/` and nothing is ever sent: you review and apply.
 
 </details>
 
-## Problemas frecuentes
+## Troubleshooting
 
-| Síntoma | Causa y solución |
+| Symptom | Cause and fix |
 |---|---|
-| El bot no responde | Logs del bot. "Falta TELEGRAM_CHAT_ID": revisa `.env`. "Conflict: terminated by other getUpdates": ese token lo usa otro programa; crea un bot nuevo para job-radar. |
-| El menú «/» del bot no cambia | Telegram guarda el menú en caché: cierra y abre la app (en escritorio, borra la caché). |
-| Oracle: "Out of capacity" | No hay máquinas ARM libres en ese momento: reintenta otro día u otro Availability Domain. |
-| `/formulario` falla con Chromium | Falta `playwright install-deps chromium` (paso común 2). En Docker ya viene. |
-| Una empresa no añade vacantes | Algunos portales limitan peticiones (429): se reintenta en la siguiente ingesta. Logs de la ingesta. |
-| Docker: "is a directory" con `.env` | Se arrancó sin `.env`: `docker compose down`, borra la carpeta `.env`, crea el archivo y vuelve a arrancar. |
+| The bot does not answer | Check its logs. "TELEGRAM_CHAT_ID is missing": check `.env`. "Conflict: terminated by other getUpdates": another program uses that token; create a new bot for job-radar. |
+| The bot's "/" menu does not change | Telegram caches the menu: close and reopen the app (on desktop, clear the cache). |
+| Oracle: "Out of capacity" | No free ARM machines right now: try another day or another Availability Domain. |
+| `/form` fails with Chromium | `playwright install-deps chromium` is missing (Linux steps, 2). Docker already includes it. |
+| A company adds no jobs | Some portals limit requests (429): it is retried in the next ingest. Check the ingest logs. |
+| Docker: "is a directory" with `.env` | It was started without `.env`: `docker compose down`, delete the `.env` folder, create the file and start again. |
 
-## Cómo funciona por dentro
+## How it works inside
 
 <details>
-<summary><b>Ver los detalles técnicos</b> — fuentes, puntuación, validaciones, decisiones y comandos de terminal</summary>
+<summary><b>Show the technical details</b> — sources, scoring, checks, decisions and terminal commands</summary>
 
-### Datos
+### Data
 
 ```
-fuente (correo, ATS…) ──▶ parser propio ──▶ normalize.build_job() ──▶ Job (esquema validado)
+source (email, ATS…) ──▶ its own parser ──▶ normalize.build_job() ──▶ Job (validated schema)
                                                                         │
-                                       store.save(): dedupe por id_hash y URL canónica, upsert en DuckDB
+                                       store.save(): dedupe by id_hash and canonical URL, upsert into DuckDB
                                                                         │
                                        data/jobs.duckdb ──▶ data/parquet/{jobs,ingest_runs}.parquet
 ```
 
-**Esquema** (`schema.py`): título, empresa, ubicación, modalidad (`remote/hybrid/onsite/unknown`), jornada
-(`part_time/full_time/unknown`), horas semanales, salario (mín., máx., moneda, periodo), descripción, fuente,
-id en la fuente, URL canónica, `complete`, fechas. Una fila no entra si falta título, URL o `id_hash`, o si la
-modalidad o la jornada tienen un valor fuera de la lista.
+**Schema** (`schema.py`): title, company, location, work mode (`remote/hybrid/onsite/unknown`), schedule
+(`part_time/full_time/unknown`), weekly hours, salary (min., max., currency, period), description, source, id in the
+source, canonical URL, `complete`, dates. A row is rejected if the title, URL or `id_hash` is missing, or if the work
+mode or schedule has a value outside the list.
 
-### Fuentes
+### Sources
 
-| Fuente | Qué trae | Configuración |
+| Source | What it brings | Settings |
 |---|---|---|
-| `linkedin_email` | Alertas de LinkedIn por IMAP: título, empresa, ubicación (sin descripción) | `.env` |
-| `greenhouse`, `lever`, `ashby`, `recruitee`, `pinpoint` | API pública del portal de empleo de cada empresa: descripción completa, modalidad y jornada estructuradas | `config/sources.yaml` |
-| `workday` | La API JSON que usa la propia página de empleo (HP, BBVA, Santander), filtrada por país | `config/sources.yaml` |
-| `eightfold` | La API JSON que usa la página de empleo de HP, filtrada por país | `config/sources.yaml` |
-| `manfred` | Portal de empleo tech: su sitemap de ofertas y el JSON de cada página (empresa, ciudad, remoto, salario) | `config/sources.yaml` |
-| `remotive`, `jobicy`, `getonboard`, `remoteok` | Portales de empleo remoto (API pública), solo ofertas abiertas a tu región | `config/sources.yaml` → `boards` |
-| `usal`, `ecyl` | Bolsa de empleo y prácticas de la USAL (RSS) y ofertas del ECYL (datos abiertos de la Junta de CyL) | `config/sources.yaml` → `boards` |
-| `manual` | Ofertas que le mandas al bot: enlace y, si quieres, título y descripción | Telegram |
-| `sitemap` | El índice para buscadores del sitio (SuccessFactors, WordPress…: Deloitte, KPMG, EY, Indra…). Solo se descargan las páginas nuevas que pasan los filtros, respetando robots.txt | `config/sources.yaml` |
-| `rss` | El RSS de la categoría de empleo de una web (WordPress: `…/category/empleo/feed/`) | `config/sources.yaml` |
+| `linkedin_email` | LinkedIn alerts over IMAP: title, company, location (no description) | `.env` |
+| `greenhouse`, `lever`, `ashby`, `recruitee`, `pinpoint` | Public API of each company's careers portal: full description, structured work mode and schedule | `/company` |
+| `workday` | The JSON API its own careers page uses (HP, BBVA, Santander…), filtered by country | `/company` |
+| `eightfold` | The JSON API of the careers page (HP, Microsoft), filtered by country | `/company` |
+| `amazon` | The JSON search of amazon.jobs, by country | `/company` |
+| `sitemap` | The site's index for search engines (SuccessFactors, WordPress…: Deloitte, KPMG, EY, Indra…). Only new pages that pass the filters are downloaded, respecting robots.txt | `/company` |
+| `rss` | The RSS of a site's jobs category (WordPress: `…/category/jobs/feed/`) | `config/empresas.yaml` |
+| `manfred` | Tech job portal in Spain: its offers sitemap and the JSON of each page | `config/empresas.yaml` |
+| `remotive`, `jobicy`, `getonboard`, `remoteok` | Remote job boards (public API), only offers open to your region | `boards` in `config/sources.local.yaml` |
+| `usal`, `ecyl` | Jobs and internships board of the University of Salamanca (RSS) and ECYL offers (open data of Castilla y León) | `boards` in `config/sources.local.yaml` |
+| `manual` | Offers you send to the bot: link and, if you want, title and description | Telegram |
 
-De los ATS solo se guardan las ofertas de España/Europa o remotas y de las familias de roles del radar
-(QA/SDET, automatización, IA…), **en todos los niveles**: el radar mide la demanda del mercado y el digest filtrará después.
-El correo se ingiere primero: si la misma oferta llega luego por el ATS, se completa la fila existente.
+From the companies, only offers in Spain/Europe or remote and from the radar's role families are saved, **at every
+level**: the radar measures market demand and the digest filters later. Email goes first: if the same offer then arrives
+through the ATS, the existing row is completed.
 
-### Validaciones (Great Expectations)
+### Checks (Great Expectations)
 
-Se ejecutan al final de cada ingesta y quedan en la tabla `validation_runs`:
+They run at the end of each ingest and are kept in the `validation_runs` table:
 
-| Suite | Expectativa |
+| Suite | Expectation |
 |---|---|
-| `jobs` | `id_hash` y `url` únicos · campos obligatorios no nulos · modalidad, jornada y fuente dentro de su lista · URL `https://` · `id_hash` de 16 caracteres |
-| `jobs` | Fechas coherentes: `posted_at ≤ ingested_at ≤ last_seen_at` |
-| `jobs` | Rangos: `salary_min ≤ salary_max` · horas semanales entre 1 y 60 · toda oferta completa tiene descripción |
-| `volume_24h` | Cada fuente leyó un mínimo de ofertas en las últimas 24 h (correo ≥ 1, ATS ≥ 10): una fuente caída o un cambio de formato se detectan aunque no lancen error |
+| `jobs` | Unique `id_hash` and `url` · required fields not null · work mode, schedule and source within their list · `https://` URL · 16-character `id_hash` |
+| `jobs` | Consistent dates: `posted_at ≤ ingested_at ≤ last_seen_at` |
+| `jobs` | Ranges: `salary_min ≤ salary_max` · weekly hours between 1 and 60 · every complete offer has a description |
+| `volume_24h` | Each source read a minimum of offers in the last 24 h (email ≥ 1, ATS ≥ 10): a dead source or a format change shows even if it raises no error |
 
-### Radar de skills
+### Skills radar
 
-Cada ingesta termina recalculando dos tablas derivadas a partir de `jobs` y de dos diccionarios en YAML:
+Each ingest ends by rebuilding two derived tables from `jobs` and two YAML dictionaries:
 
-| Tabla | Contenido | Regla |
+| Table | Content | Rule |
 |---|---|---|
-| `job_roles` | Una familia por oferta (las de `config/roles.yaml`, u `other`) | Por el **título**, con `config/roles.yaml`: la primera familia del archivo cuyo `include` coincide y cuyo `exclude` no |
-| `job_skills` | Una fila por skill encontrada en la descripción | Con `config/skills.yaml`: palabra completa, una vez por oferta, sin contar el nombre de la empresa que publica |
+| `job_roles` | One family per offer (those in `config/roles.yaml`, or `other`) | By the **title**: the first family in the file whose `include` matches and whose `exclude` does not |
+| `job_skills` | One row per skill found in the description | With `config/skills.yaml`: whole word, once per offer, not counting the name of the hiring company |
 
-- **Derivadas, no guardadas en `jobs`:** si cambias un YAML, la siguiente corrida reclasifica todo el histórico.
-  No hay migraciones ni datos viejos con reglas viejas.
-- **El % de cada skill se calcula sobre las ofertas con descripción**, y el informe muestra siempre esa *n*.
-  Con menos de 10 se marca como poco fiable: las alertas de LinkedIn no traen descripción.
+- **Derived, not stored in `jobs`:** if you change a YAML file, the next run reclassifies everything. No migrations and
+  no old data with old rules.
+- **Each skill's % is computed over the offers with a description**, and the report always shows that *n*. Below 10 it is
+  flagged as not reliable: LinkedIn alerts carry no description.
 
-### Puntuación frente a tu perfil
+### Score against your profile
 
-`scoring.py` da a cada oferta una nota de 0 a 10 con reglas explicables, frente a `config/profile.yaml` (tus skills
-verificadas, idiomas, ciudades, horas máximas y salario mínimo; no se sube a git, ver `profile.example.yaml`).
-Las skills salen de tu CV con el mismo extractor que las ofertas, así el match compara igual con igual; el CV se lee
-en local y no se guarda (en el servidor solo hace falta la lista):
+`scoring.py` gives each offer a score from 0 to 10 with explainable rules, against `config/profile.yaml` (your verified
+skills, languages, cities, maximum hours and minimum salary; not in git, see `profile.example.yaml`). The skills come
+from your CV with the same extractor used on the offers, so like is compared with like; the CV is read locally and not
+stored (the server only needs the list):
 
 ```bash
-.venv/bin/python -m job_radar profile --from-cv RUTA/master_resume.md   # + skills_extra / skills_exclude a mano
+.venv/bin/python -m job_radar profile --from-cv PATH/master_resume.md   # + skills_extra / skills_exclude by hand
 ```
 
-| Regla | Puntos |
+| Rule | Points |
 |---|---|
-| Familia de rol | tu área +5 · cercana +3 · otra +1 |
-| Match con tu CV | +1 por skill de la oferta que tienes (máx. +4) · −1 si pide 6+ que no tienes |
-| Sin descripción (alertas de correo) | +1, máximo 8 |
-| Nivel | junior / prácticas +1 · senior −1 en tu área; máximo 3 en las cercanas |
-| Topes | presencial/híbrido fuera de tus ciudades ≤ 2 · remoto para otro país ≤ 2 · idioma que no hablas ≤ 3 · salario bajo tu mínimo ≤ 4 · estafa = 0 |
-| Empresas top (`top_companies`, nombre exacto) | mínimo `min_score` si el rol es de tus familias y no es senior; no salva otro país, idioma ni estafa |
+| Role family | your area +5 · adjacent +3 · other +1 |
+| Match with your CV | +1 per skill of the offer you have (max. +4) · −1 if it asks for 6+ you lack |
+| No description (email alerts) | +1, 8 at most |
+| Level | junior / internship +1 · senior −1 in your area; 3 at most in adjacent ones |
+| Caps | on-site/hybrid outside your cities ≤ 2 · remote for another country ≤ 2 · a language you don't speak ≤ 3 · salary below your minimum ≤ 4 · scam = 0 |
+| Top companies (`top_companies`, exact name) | at least `min_score` if the role is in your families and not senior; it does not rescue another country, language or scam |
 
-El digest y `/pendientes` solo muestran las de nota ≥ `min_score` (5), de mayor a menor y con sus motivos; las de
-nota ≥ `alert_score` (8) llegan al momento, al terminar cada ingesta. Como el radar, `job_scores` se recalcula entera
-en cada corrida: cambiar el perfil repuntúa todo el histórico. Sin perfil, el digest funciona por familia de rol.
+The digest and `/pending` only show offers with score ≥ `min_score` (5), best first; those with score ≥ `alert_score` (8)
+arrive right after each ingest. `/show N` lists the reasons. Like the radar, `job_scores` is rebuilt on every run:
+changing the profile rescores everything. Without a profile, the digest works by role family.
 
-### Digest y bot de Telegram
+### Digest and Telegram bot
 
-- **Digest (09:30 y 20:30 Madrid):** ofertas nuevas de las familias del radar desde el último digest, cada una UNA vez
-  (tabla `digest_items`). Filtros en `config/digest.yaml`: ubicaciones y títulos excluidos (senior, lead…),
-  antigüedad máxima y aviso ⚠️ en jornada completa. Reparto justo: una oferta de cada familia por turno, para
-  que QA no ocupe todos los huecos. Al pie, cómo van tus postulaciones (las skills más pedidas, en `/radar`).
-- **Seguimiento (`tracker.py`):** cada oferta tiene un número fijo `#N` y un estado: nueva → preparando →
-  postulada → entrevista → oferta / rechazada, más descartada y archivada. Notas con fecha y recordatorio de las
-  postuladas hace 7+ días sin respuesta en `/seguimiento`.
-- **Botones ✅ / ❌** en cada oferta: postulada o descartada (con deshacer).
-- **Comandos** (el menú «/» solo enseña /pendientes, /ver, /parecidas, /seguimiento, /postuladas, /formulario,
-  /cv, /actualizar, /empresas, /familias y /ayuda; el resto funciona si lo escribes): `/hoy` (digest ahora), `/pendientes` (sin revisar), `/todas` (historial, por páginas), `/ver N`,
-  `/postule N [nota]`, `/preparando`, `/entrevista`, `/oferta`, `/rechazada`, `/descartar`, `/archivar`,
-  `/nueva` (deshacer), `/nota N texto`, `/postuladas` (a cuáles te postulaste, con sus skills ✅/❌), `/seguimiento`, `/estado`, `/tracker` (CSV), `/actualizar` (antes `/buscar`; ingesta ahora, en
-  segundo plano), `/radar [familia]`, `/ayuda`. Un mensaje con un enlace guarda esa oferta (fuente `manual`), o
-  la completa si ya existía sin descripción.
-- **Long polling**, no webhook: el servidor no abre puertos de entrada. La lógica (`bot.handle_update`) no
-  depende del transporte (`telegram.py`), así que se prueba con un cliente falso y podría pasar a webhook.
-- **Solo responde a `TELEGRAM_CHAT_ID`.** El token nunca aparece en logs ni errores.
-- **DuckDB admite un solo proceso escritor:** la ingesta lee todas las fuentes antes de abrir la base, y el bot
-  y el digest esperan hasta que quede libre.
+- **Digest (09:30 and 20:30 Madrid):** new offers since the last digest, each one ONCE (`digest_items` table). Filters in
+  `config/digest.yaml`: excluded locations and titles (senior, lead…), maximum age and a ⚠️ on full-time ones. At the
+  bottom, how your applications are going.
+- **Tracker (`tracker.py`):** each offer has a fixed number `#N` and a status: new → preparing → applied → interview →
+  offer / rejected, plus discarded and archived. Notes with a date, and `/followup` for applications older than 7 days
+  without an answer. The database and the API store the statuses in Spanish (`nueva`, `postulada`…).
+- **✅ / ❌ buttons** on each offer: applied or discarded (with undo).
+- **Commands.** The "/" menu shows `/pending`, `/show N`, `/similar N`, `/followup`, `/applied` (what you applied to, with
+  its skills ✅/❌), `/form URL`, `/cv`, `/update`, `/companies`, `/families`, `/language` and `/help`. These work too:
+  `/today` (digest now), `/all` (history, paged), `/search text`, `/apply N [note]`, `/preparing`, `/interview`, `/offer`,
+  `/rejected`, `/discard`, `/archive`, `/new` (undo), `/note N text`, `/status`, `/tracker` (CSV) and `/radar [family]`.
+  A message with a link saves that offer (source `manual`), or completes it if it had no description.
+- **Long polling**, no webhook: the server opens no inbound ports. The logic (`bot.handle_update`) does not depend on the
+  transport (`telegram.py`), so it is tested with a fake client.
+- **It only answers `TELEGRAM_CHAT_ID`.** The token never appears in logs or errors.
+- **DuckDB allows a single writer process:** the ingest reads every source before opening the database, and the bot and
+  the digest wait until it is free.
 
-### Formularios de contacto (`/formulario`)
+### Contact forms (`/form`)
 
-Para empresas sin portal de empleo, solo con un formulario de "contacto" o "trabaja con nosotros":
+For companies without a careers portal, only a "contact" or "work with us" form:
 
-1. Le mandas al bot tu CV en PDF (se guarda en `data/cv/cv.pdf`; para cambiarlo, mándalo de nuevo; `/cv` lo comprueba).
-   Para adaptarlo a ofertas con el agente, mándalo también en `.txt` con el pie «es» o «en» (`data/cv/cv_es.txt`,
-   `cv_en.txt`); n8n lo lee con `GET /cv?lang=es`.
-2. `/formulario URL`: abre la página con Playwright, reconoce los campos (nombre, apellidos, correo, teléfono,
-   CV, mensaje…), redacta con **Gemini** un mensaje personalizado para esa empresa **solo con lo que dice tu CV**,
-   rellena el formulario **sin enviarlo** y te manda una captura y un resumen.
-3. ✅ Enviar · ✏️ Cambiar mensaje · ❌ Cancelar. Solo con ✅ lo envía; queda como postulada en tu seguimiento.
+1. Send the bot your CV as a PDF (saved in `data/cv/cv.pdf`; send it again to change it; `/cv` checks it). To adapt it to
+   offers with the agent, also send it as `.txt` with the caption "es" or "en" (`data/cv/cv_es.txt`, `cv_en.txt`).
+2. `/form URL`: opens the page with Playwright, recognises the fields (name, surname, email, phone, CV, message…), writes
+   with **Gemini** a message for that company **only with what your CV says**, fills in the form **without sending it** and
+   sends you a screenshot and a summary.
+3. ✅ Send · ✏️ Change message · ❌ Cancel. Only ✅ sends it; it is saved as applied in your tracker.
 
-No resuelve CAPTCHAs ni responde preguntas sensibles (salario, visado, edad…): te las deja a ti. Las casillas de
-privacidad se marcan solo al enviar y el resumen te dice cuáles son. Requiere `GEMINI_API_KEY` en `.env` y la
-sección `contact` en `config/profile.yaml`; sin Gemini usa un mensaje genérico.
+It does not solve CAPTCHAs or answer sensitive questions (salary, visa, age…): those are left to you. Privacy boxes are
+only ticked when sending and the summary says which ones. It needs `GEMINI_API_KEY` in `.env` and the `contact` section in
+`config/profile.yaml`; without Gemini it uses a generic message.
 
-### Decisiones
+### Decisions
 
-- **`id_hash` = empresa + título + ciudad normalizados** (sin acentos, sin "(m/f/d)", sin "- Remoto", sin
-  rangos salariales ni sufijos legales). Así la misma oferta que llega por LinkedIn y por el ATS de la empresa
-  es una sola fila. **Segunda llave: la URL canónica**; si LinkedIn cambia el título de una oferta, su URL sigue
-  identificándola.
-- **Upsert, no sobrescritura.** Una oferta repetida solo actualiza `last_seen_at` y la lista `sources`. Si la
-  versión nueva es completa (con descripción) y la guardada no, se completan descripción, modalidad, jornada y
-  salario. Nunca se pierde información.
-- **Cada ingesta queda registrada** en `ingest_runs` (leídas, únicas, nuevas, existentes, error). Así una
-  fuente caída se ve en los datos y no pasa en silencio.
-- **Reglas, no modelos.** Modalidad, jornada y salario salen de expresiones regulares probadas en Pytest:
-  son reproducibles, explicables y no necesitan ninguna API en el servidor.
-- **Las validaciones bloquean la corrida**, no solo avisan: si una falla, el comando termina con código 1 y el
-  timer de systemd lo registra como fallo.
-- **DuckDB como base y Parquet como copia de intercambio:** SQL local sin servidor, y archivos que cualquier
-  herramienta (pandas, Polars, Athena) puede leer.
+- **`id_hash` = normalised company + title + city** (no accents, no "(m/f/d)", no "- Remote", no salary ranges or legal
+  suffixes). That way the same offer arriving from LinkedIn and from the company's ATS is one row. **Second key: the
+  canonical URL**; if LinkedIn changes an offer's title, its URL still identifies it.
+- **Upsert, not overwrite.** A repeated offer only updates `last_seen_at` and the `sources` list. If the new version is
+  complete (with description) and the saved one is not, the description, work mode, schedule and salary are completed.
+- **Every ingest is recorded** in `ingest_runs` (read, unique, new, existing, error), so a dead source shows in the data.
+- **Rules, not models.** Work mode, schedule and salary come from regular expressions tested with Pytest: reproducible,
+  explainable and with no API needed on the server.
+- **The checks fail the run**, they do not just warn: if one fails, the command exits with code 1 and the systemd timer
+  records it as a failure.
+- **DuckDB as the database and Parquet as the exchange copy:** local SQL without a server, and files that any tool
+  (pandas, Polars, Athena) can read.
 
-### Limitaciones conocidas
+### Known limits
 
-- **LinkedIn prohíbe el scraping:** su única vía es el correo de alertas, que solo trae título, empresa y
-  ubicación (`complete = false`). Modalidad y jornada quedan `unknown` salvo que el título las diga.
-- Dos ofertas distintas con el mismo título, empresa y ciudad se consideran la misma. Es poco frecuente y es
-  preferible a duplicar.
-- El salario solo se reconoce si aparece con moneda (`€30.000`, `$35/hr`); sin moneda no se adivina.
+- **LinkedIn forbids scraping:** the only way in is the alert email, which only carries title, company and location
+  (`complete = false`). Work mode and schedule stay `unknown` unless the title says them.
+- Two different offers with the same title, company and city count as the same one. It is rare, and better than duplicates.
+- The salary is only recognised with a currency (`€30.000`, `$35/hr`); without one it is not guessed.
 
-### Comandos de terminal
+### Terminal commands
 
-Para usarlo sin el bot o revisar algo a mano (en Docker: `docker compose run --rm bot python -m job_radar …`):
+To use it without the bot or check something by hand (in Docker: `docker compose run --rm bot python -m job_radar …`):
 
 ```bash
-.venv/bin/python -m job_radar ingest                 # todas las fuentes + validaciones (código 1 si algo falla)
-.venv/bin/python -m job_radar ingest --source ats    # una sola fuente: linkedin_email | ats
-.venv/bin/python -m job_radar validate               # solo Great Expectations
-.venv/bin/python -m job_radar stats                  # conteos, duplicados y últimas corridas
-.venv/bin/python -m job_radar radar                  # skills más pedidas por familia de roles (últimos 30 días)
+.venv/bin/python -m job_radar ingest                 # every source + checks (exit code 1 if something fails)
+.venv/bin/python -m job_radar ingest --source ats    # a single source: linkedin_email | ats | boards
+.venv/bin/python -m job_radar validate               # only Great Expectations
+.venv/bin/python -m job_radar stats                  # counts, duplicates and latest runs
+.venv/bin/python -m job_radar radar                  # most requested skills per role family (last 30 days)
 .venv/bin/python -m job_radar radar --role qa_sdet --top 20 --days 90
-.venv/bin/python -m job_radar digest --dry-run        # ver el digest sin enviarlo ni marcar nada
-.venv/bin/python -m job_radar digest                  # enviarlo por Telegram
-.venv/bin/python -m job_radar bot                     # bot de Telegram (Ctrl+C para parar)
-.venv/bin/python -m job_radar profile --from-cv cv.md  # skills de tu CV -> config/profile.yaml
+.venv/bin/python -m job_radar digest --dry-run        # see the digest without sending it or marking anything
+.venv/bin/python -m job_radar digest                  # send it by Telegram
+.venv/bin/python -m job_radar bot                     # Telegram bot (Ctrl+C to stop)
+.venv/bin/python -m job_radar profile --from-cv cv.md  # skills of your CV -> config/profile.yaml
 .venv/bin/python -m pytest -q
 ```
 
-Consultar con SQL:
+Query it with SQL:
 
 ```bash
 .venv/bin/python -c "import duckdb; print(duckdb.sql(\"SELECT company, count(*) FROM 'data/parquet/jobs.parquet' GROUP BY 1 ORDER BY 2 DESC LIMIT 10\"))"
@@ -524,24 +524,24 @@ Consultar con SQL:
 
 </details>
 
-## Uso responsable
+## Responsible use
 
-job-radar es para la búsqueda de empleo de **una persona**, con poco tráfico:
+job-radar is for **one person's** job search, with little traffic:
 
-- Solo lee APIs públicas, feeds y sitemaps, y **respeta robots.txt** (si un sitio lo prohíbe, no se lee: por eso
-  no está Google Careers). Pausa entre peticiones y reintenta cuando el portal pide esperar (429).
-- **No hace scraping de LinkedIn**: sus ofertas llegan por las alertas de correo que tú mismo creas.
-- No esquiva CAPTCHAs ni protecciones anti-bot, y **nunca envía una postulación sin tu aprobación** (/formulario
-  prepara el mensaje y espera a que pulses Enviar).
-- Si añades empresas, mantén el mismo criterio: lo que la empresa publica para que se lea.
+- It only reads public APIs, feeds and sitemaps, and **respects robots.txt** (if a site forbids it, it is not read: that
+  is why Google Careers is not here). It pauses between requests and backs off when the portal asks to wait (429).
+- **It does not scrape LinkedIn**: its offers come from the email alerts you create yourself.
+- It does not get around CAPTCHAs or anti-bot protections, and **never sends an application without your approval** (`/form`
+  prepares the message and waits for you to press Send).
+- If you add companies, keep the same standard: what the company publishes to be read.
 
-## Seguridad
+## Security
 
-- IMAP en modo **solo lectura** (`select(readonly=True)` + `BODY.PEEK`): no marca, mueve ni borra correos.
-- Se usa una **contraseña de aplicación** de Gmail, revocable, nunca la contraseña de la cuenta.
-- `.env`, `data/` y los archivos DuckDB/Parquet están en `.gitignore`.
-- El bot de Telegram solo atiende a tu chat y nunca imprime el token.
+- IMAP in **read-only** mode (`select(readonly=True)` + `BODY.PEEK`): it never marks, moves or deletes emails.
+- It uses a Gmail **app password**, which can be revoked, never the account's password.
+- `.env`, `data/` and the DuckDB/Parquet files are in `.gitignore`.
+- The Telegram bot only answers your chat and never prints the token.
 
-## Licencia
+## License
 
-MIT: ver [LICENSE](LICENSE).
+MIT: see [LICENSE](LICENSE).

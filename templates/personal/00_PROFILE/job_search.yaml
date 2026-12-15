@@ -1,0 +1,10 @@
+# Which jobs you accept: used by the job-fit-scorer skill. Replace each [FILL IN]; null = no preference.
+target_roles: ["[FILL IN]"]
+seniority: ["[FILL IN]"]          # levels you accept
+countries: ["[FILL IN]"]          # where you can work on-site
+onsite_cities: ["[FILL IN]"]
+remote: true
+preference: any                   # remote | hybrid | onsite | any
+work_authorization: ["[FILL IN]"]   # countries where you ALREADY have it. Claude warns if the offer needs another; it never answers for you
+currency: EUR
+min_yearly_salary: null

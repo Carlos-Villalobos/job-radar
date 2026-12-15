@@ -1,8 +1,4 @@
-"""Pruebas del extractor. Las frases salen de descripciones REALES de tu base de datos.
-
-Cuando termines los TODO de skills.py, todas deben pasar:  .venv/bin/python -m pytest tests/test_skills.py -v
-Después agrega al final al menos 10 casos tuyos (positivos y negativos) para las skills que añadas.
-"""
+"""Extractor tests. The sentences come from REAL job descriptions."""
 import pytest
 
 from job_radar.skills import alias_pattern, extract_skills, load_skills
@@ -16,7 +12,7 @@ def found(text: str) -> set[str]:
     return extract_skills(text, SKILLS)
 
 
-# ---- casos reales de tus 119 descripciones ----
+# ---- real cases ----
 
 def test_list_of_languages():
     assert {"sql", "r", "python"} <= found("Understanding any coding language is preferred (SQL, R, Python…)")
@@ -59,7 +55,7 @@ def test_whole_word_only():
     ("c#", "Strong C# and .NET", True),
     ("c#", "C programming", False),
     ("node.js", "APIs in Node.js", True),
-    ("apache spark", "built on Apache  Spark", True),    # espacios repetidos o saltos de línea siguen contando
+    ("apache spark", "built on Apache  Spark", True),    # repeated spaces or line breaks still count
     ("ci/cd", "CI-CD pipelines", True),
     ("ci/cd", "CI CD", True),
 ])
@@ -79,4 +75,4 @@ def test_company_does_not_hide_other_skills():
     assert "datadog" in extract_skills("We monitor with Datadog", load_skills(), company="Celonis")
 
 
-# ---- TODO: tus casos (al menos 10) ----
+# ---- more cases ----

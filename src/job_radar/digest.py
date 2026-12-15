@@ -1,10 +1,10 @@
-"""Digest: ofertas del radar en un mensaje de Telegram con botones (✅ postulada · ❌ descartada).
+"""Digest: the radar's offers in a Telegram message with buttons (✅ applied · ❌ discarded).
 
-  - Dos veces al día (09:30 y 20:30 Madrid): las ofertas nuevas desde el último digest con nota ≥ umbral (config/profile.yaml),
-    de mayor a menor nota. Cada oferta se envía UNA vez (tabla digest_items).
-  - Aviso inmediato: al terminar cada ingesta, las nuevas con nota ≥ alert_score (8 por defecto).
-  - /pendientes en el bot: las que siguen en estado "nueva" con nota ≥ umbral, enviadas o no.
-Sin config/profile.yaml no se filtra por nota. Qué más entra se configura en config/digest.yaml.
+  - Twice a day (09:30 and 20:30 Madrid): new offers since the last digest with score ≥ threshold (config/profile.yaml),
+    best score first. Each offer is sent ONCE (digest_items table).
+  - Instant alert: when an ingest ends, the new ones with score ≥ alert_score (8 by default).
+  - /pending in the bot: those still in status "nueva" (new) with score ≥ threshold, sent or not.
+Without config/profile.yaml there is no score filter. What else gets in is set in config/digest.yaml.
 """
 import html
 from datetime import datetime, timedelta, timezone
@@ -20,12 +20,12 @@ from job_radar.skills import alias_pattern
 
 CONFIG_FILE = ROOT / "config" / "digest.yaml"
 MADRID = ZoneInfo("Europe/Madrid")
-MAX_CHARS = 4000            # Telegram corta en 4096
+MAX_CHARS = 4000            # Telegram cuts at 4096
 DEFAULTS = {"max_items": 15, "max_age_days": 3, "pending_days": 7, "follow_up_days": 7, "send_when_empty": True,
             "exclude_locations": [], "exclude_titles": [], "hide_full_time": False}
-MODE = {"remote": "remoto", "hybrid": "híbrido", "onsite": "presencial"}
-PERIOD = {"year": "año", "month": "mes", "week": "semana", "day": "día", "hour": "h"}
-PAGE_SIZE = 10      # ofertas por página en /todas
+MODE = {"remote": "remote", "hybrid": "hybrid", "onsite": "on-site"}
+PERIOD = {"year": "year", "month": "month", "week": "week", "day": "day", "hour": "h"}
+PAGE_SIZE = 10      # offers per page in /all
 
 CANDIDATES = """
 SELECT j.id_hash, j.n, j.title, j.company, j.location, j.work_mode, j.schedule, j.weekly_hours,
@@ -35,8 +35,8 @@ JOIN job_roles r USING (id_hash)
 LEFT JOIN job_scores s USING (id_hash)
 LEFT JOIN digest_items d USING (id_hash)
 WHERE j.status = 'nueva' AND j.ingested_at >= to_timestamp(?)
-  AND (d.id_hash IS NULL OR ?)          -- ? = incluir las ya enviadas (/pendientes)
-  AND (CAST(? AS INTEGER) IS NULL AND r.role <> 'other' OR s.score >= CAST(? AS INTEGER))   -- sin perfil: por familia
+  AND (d.id_hash IS NULL OR ?)          -- ? = include those already sent (/pending)
+  AND (CAST(? AS INTEGER) IS NULL AND r.role <> 'other' OR s.score >= CAST(? AS INTEGER))   -- no profile: by family
 ORDER BY s.score DESC NULLS LAST, j.ingested_at DESC, j.title
 """
 
@@ -48,8 +48,8 @@ def load_config(path: Path = CONFIG_FILE) -> dict:
 
 def select(conn, cfg: dict, roles: list[Role], days: int, include_sent: bool = False,
            min_score: int | None = None) -> list[dict]:
-    """Ofertas candidatas ya filtradas. Con `min_score`: las de esa nota o más, de mayor a menor. Sin él (no hay
-    perfil): las de las familias del radar, ordenadas por familia."""
+    """Candidate offers, already filtered. With `min_score`: those with that score or more, best first. Without it
+    (no profile): those of the radar's families, sorted by family."""
     since = (datetime.now(timezone.utc) - timedelta(days=days)).timestamp()
     cursor = conn.execute(CANDIDATES, [since, include_sent, min_score, min_score])
     columns = [c[0] for c in cursor.description]
@@ -67,13 +67,13 @@ def select(conn, cfg: dict, roles: list[Role], days: int, include_sent: bool = F
             continue
         jobs.append(job)
     if min_score is not None:
-        return jobs                                     # ya vienen de mayor a menor nota
-    return sorted(jobs, key=lambda j: order[j["role"]])   # sorted es estable: dentro de cada familia, más nuevas
+        return jobs                                     # already sorted by score
+    return sorted(jobs, key=lambda j: order[j["role"]])   # sorted is stable: newest first within each family
 
 
 def pick(jobs: list[dict], limit: int) -> list[dict]:
-    """Con nota: las `limit` mejores. Sin nota: reparto justo entre familias (una de cada familia por turno),
-    para que una familia con muchas ofertas (QA) no deje sin hueco a las demás."""
+    """With score: the best `limit`. Without score: a fair split between families (one of each per turn), so a
+    family with many offers (QA) does not push the others out."""
     if jobs and jobs[0].get("score") is not None:
         return jobs[:limit]
     queues: dict[str, list] = {}
@@ -91,18 +91,18 @@ COUNTRY = {"spain", "españa", "es"}
 
 
 def _place(location: str) -> str:
-    """Solo la ciudad: «Sant Cugat del Vallès, Spain» -> «Sant Cugat del Vallès»; solo el país -> «España»."""
+    """City only: "Sant Cugat del Vallès, Spain" -> "Sant Cugat del Vallès"; country only -> "Spain"."""
     parts = [p.strip() for p in (location or "").split(",") if p.strip() and p.strip().lower() not in COUNTRY]
-    return ", ".join(parts[:2]) or ("España" if location else "")
+    return ", ".join(parts[:2]) or ("Spain" if location else "")
 
 
 def _details(job: dict) -> str:
     parts = [f"🏢 {job['company']}" if job["company"] else "", f"📍 {_place(job['location'])}" if job["location"] else ""]
     parts.append(f"🏠 {MODE[job['work_mode']]}" if job["work_mode"] in MODE else "")
     if job["schedule"] == "part_time":
-        parts.append(f"⏱ media jornada ({job['weekly_hours']} h)" if job["weekly_hours"] else "⏱ media jornada")
+        parts.append(f"⏱ part-time ({job['weekly_hours']} h)" if job["weekly_hours"] else "⏱ part-time")
     elif job["schedule"] == "full_time":
-        parts.append("⚠️ jornada completa")
+        parts.append("⚠️ full-time")
     if job["salary_min"]:
         high = f"–{job['salary_max']:,.0f}" if job["salary_max"] and job["salary_max"] != job["salary_min"] else ""
         parts.append(f"💶 {job['salary_min']:,.0f}{high} {job['salary_currency'] or ''}/{PERIOD.get(job['salary_period'], job['salary_period'] or '')}"
@@ -116,15 +116,15 @@ def buttons(n, id_hash: str) -> list[dict]:
 
 
 def status_row(n, id_hash: str, status: str) -> list[dict]:
-    """Botones de una oferta según su estado: ✅ postulada / ❌ descartada si está nueva; si no, deshacer."""
+    """Buttons of an offer by status: ✅ applied / ❌ discarded if it is new; otherwise, undo."""
     if status == "nueva":
         return buttons(n, id_hash)
-    return [{"text": f"{tracker.ICON[status]} #{n} {status} · deshacer", "callback_data": f"st:nueva:{id_hash}"}]
+    return [{"text": f"{tracker.ICON[status]} #{n} {tracker.LABELS[status]} · undo", "callback_data": f"st:nueva:{id_hash}"}]
 
 
 def entry(job: dict) -> str:
-    """Una oferta en 2 líneas, como sale en el digest (HTML): nota, número y título · empresa y lugar.
-    La usa también la API, para que el agente de n8n la muestre igual. Sin `n` ni nota, se omiten."""
+    """An offer in 2 lines, as in the digest (HTML): score, number and title · company and place.
+    The API uses it too, so the n8n agent shows it the same way. Without `n` or score, they are left out."""
     head = [f"<b><a href=\"{html.escape(job['url'], quote=True)}\">{html.escape(job['title'])}</a></b>"]
     if job.get("n"):
         head.insert(0, f"#{job['n']}")
@@ -134,8 +134,8 @@ def entry(job: dict) -> str:
 
 
 def render(jobs: list[dict], roles: list[Role], title: str, footer: str = "") -> tuple[str, list, list[dict]]:
-    """Texto HTML + teclado. Si no cabe en un mensaje, recorta ofertas del final. Devuelve también las incluidas.
-    Con nota: de mayor a menor, con la nota y sus motivos. Sin nota: agrupadas por familia."""
+    """HTML text + keyboard. If it does not fit in one message, offers are cut from the end. Also returns the included ones.
+    With score: best first, with the score and its reasons. Without score: grouped by family."""
     labels = {r.key: r.label for r in roles}
     scored = bool(jobs) and jobs[0].get("score") is not None
     while True:
@@ -158,17 +158,17 @@ def render(jobs: list[dict], roles: list[Role], title: str, footer: str = "") ->
 
 
 def tracker_footer(conn) -> str:
-    """Cómo van tus postulaciones. Las que llevan días sin respuesta se ven con /seguimiento."""
+    """How your applications are going. Those waiting for days are listed by /followup."""
     counts = tracker.counts(conn)
     active = [s for s in ("preparando", "postulada", "entrevista", "oferta") if counts.get(s)]
-    return "📌 " + " · ".join(f"{tracker.ICON[s]} {s}: {counts[s]}" for s in active) if active else ""
+    return "📌 " + " · ".join(f"{tracker.ICON[s]} {tracker.LABELS[s]}: {counts[s]}" for s in active) if active else ""
 
 
 def send_daily(conn, client, chat_id, cfg: dict | None = None, dry_run: bool = False) -> dict:
-    """Digest diario. Marca como enviadas solo las ofertas que de verdad salieron en el mensaje."""
+    """Daily digest. Marks as sent only the offers that really went out in the message."""
     cfg = cfg or load_config()
     roles = load_roles()
-    radar.refresh(conn, roles=roles)          # roles, skills y notas con los YAML actuales
+    radar.refresh(conn, roles=roles)          # roles, skills and scores with the current YAML files
     profile = scoring.load_profile()
     min_score = profile["min_score"] if profile else None
     candidates = select(conn, cfg, roles, cfg["max_age_days"], min_score=min_score)
@@ -176,14 +176,14 @@ def send_daily(conn, client, chat_id, cfg: dict | None = None, dry_run: bool = F
     today = datetime.now(MADRID).strftime("%d/%m")
     if not jobs and not cfg["send_when_empty"]:
         return {"sent": 0, "waiting": 0, "message": None}
-    bar = f" con nota ≥ {min_score}" if min_score is not None else ""
-    title = (f"📬 <b>job-radar</b> · {today} · {len(candidates)} nueva{'s' if len(candidates) != 1 else ''}{bar}"
-             if jobs else f"📭 <b>job-radar</b> · {today} · sin ofertas nuevas{bar}")
+    bar = f" with score ≥ {min_score}" if min_score is not None else ""
+    title = (f"📬 <b>job-radar</b> · {today} · {len(candidates)} new{bar}"
+             if jobs else f"📭 <b>job-radar</b> · {today} · no new offers{bar}")
     footer = tracker_footer(conn)
     text, keyboard, jobs = render(jobs, roles, title, footer)
     waiting = len(candidates) - len(jobs)
     if waiting:
-        text += f"\n\n…y {waiting} más: /pendientes"
+        text += f"\n\n…and {waiting} more: /pending"
     if dry_run:
         return {"sent": len(jobs), "waiting": waiting, "message": text}
     message = client.send_message(chat_id, text, keyboard)
@@ -195,8 +195,8 @@ def send_daily(conn, client, chat_id, cfg: dict | None = None, dry_run: bool = F
 
 
 def send_alerts(conn, client, chat_id, cfg: dict | None = None) -> int:
-    """Aviso inmediato al terminar una ingesta: las nuevas de hoy con nota ≥ alert_score que aún no te envié.
-    Como el sistema anterior, que avisaba en cada búsqueda. Devuelve cuántas avisó."""
+    """Instant alert after an ingest: today's new ones with score ≥ alert_score not sent yet.
+    Returns how many were sent."""
     cfg = cfg or load_config()
     profile = scoring.load_profile()
     if not profile:
@@ -205,7 +205,7 @@ def send_alerts(conn, client, chat_id, cfg: dict | None = None) -> int:
     jobs = select(conn, cfg, roles, 1, min_score=profile.get("alert_score", 8))[:cfg["max_items"]]
     if not jobs:
         return 0
-    title = f"🔥 <b>{len(jobs)} oferta{'s' if len(jobs) != 1 else ''} muy buena{'s' if len(jobs) != 1 else ''}</b>"
+    title = f"🔥 <b>{len(jobs)} very good offer{'s' if len(jobs) != 1 else ''}</b>"
     text, keyboard, jobs = render(jobs, roles, title)
     message = client.send_message(chat_id, text, keyboard)
     now = datetime.now(timezone.utc)
@@ -215,7 +215,7 @@ def send_alerts(conn, client, chat_id, cfg: dict | None = None) -> int:
 
 
 def pending(conn, cfg: dict | None = None) -> list[dict]:
-    """Ofertas del radar aún en estado "nueva" (enviadas o no) de los últimos `pending_days` días."""
+    """Offers on the radar still "nueva" (new), sent or not, from the last `pending_days` days."""
     cfg = cfg or load_config()
     roles = load_roles()
     radar.refresh(conn, roles=roles)
@@ -231,10 +231,10 @@ def send_pending(conn, client, chat_id, cfg: dict | None = None) -> int:
     min_score = profile["min_score"] if profile else None
     candidates = pending(conn, cfg)
     if not candidates:
-        client.send_message(chat_id, "✨ No hay ofertas pendientes de revisar.")
+        client.send_message(chat_id, "✨ No offers left to review.")
         return 0
-    bar = f" con nota ≥ {min_score}" if min_score is not None else ""
-    title = f"🗂 <b>Pendientes</b> · {len(candidates)} sin revisar{bar} (últimos {cfg['pending_days']} días)"
+    bar = f" with score ≥ {min_score}" if min_score is not None else ""
+    title = f"🗂 <b>Pending</b> · {len(candidates)} not reviewed{bar} (last {cfg['pending_days']} days)"
     text, keyboard, jobs = render(pick(candidates, cfg["max_items"]), roles, title)
     client.send_message(chat_id, text, keyboard)
     return len(jobs)
@@ -250,31 +250,31 @@ LIMIT ? OFFSET ?
 
 
 def render_sent(conn, page: int = 1) -> tuple[str, list]:
-    """/todas: TODAS las ofertas enviadas alguna vez (cualquier estado), de la más reciente a la más antigua,
-    por páginas con ◀️ ▶️. Así ninguna se pierde aunque no la leyeras el día que llegó."""
+    """/all: EVERY offer ever sent (any status), newest first, paged with ◀️ ▶️. That way none is lost even if
+    you did not read it the day it arrived."""
     total, pending = conn.execute("SELECT count(*), count(*) FILTER (WHERE j.status = 'nueva') "
                                   "FROM digest_items d JOIN jobs j USING (id_hash)").fetchone()
     if not total:
-        return "Aún no te he enviado ninguna oferta. /pendientes", []
+        return "I have not sent you any offer yet. /pending", []
     pages = -(-total // PAGE_SIZE)
     page = min(max(page, 1), pages)
     offset = (page - 1) * PAGE_SIZE
     cursor = conn.execute(SENT, [PAGE_SIZE, offset])
     columns = [c[0] for c in cursor.description]
-    lines = [f"📚 <b>Todas las enviadas</b> · {total} ({pending} sin revisar) · página {page}/{pages}"]
+    lines = [f"📚 <b>All sent offers</b> · {total} ({pending} not reviewed) · page {page}/{pages}"]
     keyboard = []
     for row in cursor.fetchall():
         job = dict(zip(columns, row))
         n = job["n"]
         sent = job["sent_at"].astimezone(MADRID).strftime("%d/%m")
         lines.append(f"\n<b>#{n}</b> {tracker.ICON.get(job['status'], '')} <a href=\"{html.escape(job['url'], quote=True)}\">"
-                     f"{html.escape(job['title'])}</a>\n    {_details(job)} · enviada {sent}")
+                     f"{html.escape(job['title'])}</a>\n    {_details(job)} · sent {sent}")
         keyboard.append(status_row(n, job["id_hash"], job["status"]))
     nav = []
     if page > 1:
-        nav.append({"text": "◀️ Anterior", "callback_data": f"pg:todas:{page - 1}"})
+        nav.append({"text": "◀️ Previous", "callback_data": f"pg:todas:{page - 1}"})
     if page < pages:
-        nav.append({"text": "Siguiente ▶️", "callback_data": f"pg:todas:{page + 1}"})
+        nav.append({"text": "Next ▶️", "callback_data": f"pg:todas:{page + 1}"})
     if nav:
         keyboard.append(nav)
     return "\n".join(lines)[:MAX_CHARS], keyboard

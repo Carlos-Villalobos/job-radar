@@ -1,14 +1,14 @@
-"""Línea de comandos.
+"""Command line.
 
-    python -m job_radar ingest --source all|linkedin_email|ats [--days 3]   # leer, normalizar, deduplicar, guardar
-                                                                    # y recalcular el radar
-    python -m job_radar radar [--days 30] [--top 10] [--role qa_sdet] # skills más pedidas por familia de roles
-    python -m job_radar digest [--dry-run]                          # digest por Telegram (o en pantalla)
-    python -m job_radar bot                                         # bot de Telegram (long polling)
-    python -m job_radar profile --from-cv RUTA/cv.md                # skills de tu CV -> config/profile.yaml
-    python -m job_radar validate                                    # Great Expectations (código 1 si falla)
-    python -m job_radar stats                                       # conteos y verificación de duplicados
-    python -m job_radar export                                      # copia en Parquet
+    python -m job_radar ingest --source all|linkedin_email|ats|boards [--days 3]   # read, normalise, deduplicate, save
+                                                                    # and rebuild the radar
+    python -m job_radar radar [--days 30] [--top 10] [--role qa_sdet] # most requested skills per role family
+    python -m job_radar digest [--dry-run]                          # digest by Telegram (or on screen)
+    python -m job_radar bot                                         # Telegram bot (long polling)
+    python -m job_radar profile --from-cv PATH/cv.md                # skills of your CV -> config/profile.yaml
+    python -m job_radar validate                                    # Great Expectations (exit code 1 on failure)
+    python -m job_radar stats                                       # counts and duplicate check
+    python -m job_radar export                                      # Parquet copy
 """
 import argparse
 import fcntl
@@ -18,8 +18,8 @@ from job_radar import radar, store
 from job_radar.config import DATA_DIR, env
 from job_radar.sources import ats, boards, linkedin_email
 
-# Cada fuente devuelve (ofertas, errores parciales). Orden: primero el correo, luego los ATS, que completan
-# con descripción las ofertas que LinkedIn trajo incompletas.
+# Each source returns (offers, partial errors). Order: email first, then the ATS, which complete with a
+# description the offers LinkedIn brought without one.
 SOURCES = {
     "linkedin_email": lambda args: (linkedin_email.fetch(days=args.days), {}),
     "ats": lambda args: ats.fetch(known_urls=store.known_urls()),
@@ -28,20 +28,20 @@ SOURCES = {
 
 
 def ingest(args) -> int:
-    # Una sola ingesta a la vez (el timer y /buscar podrían coincidir)
+    # One ingest at a time (the timer and /update could overlap)
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     lock = open(DATA_DIR / "ingest.lock", "w")
     try:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
-        print("Ya hay una ingesta en marcha.")
+        print("An ingest is already running.")
         if args.notify:
-            _notify("🔎 Ya había una búsqueda en marcha: te aviso cuando termine el timer o vuelve a probar luego.")
+            _notify("🔎 A search was already running: wait for it to finish or try again later.")
         return 0
     before = _with_db(_job_ids) if args.notify else set()
     code = _ingest(args)
     if args.notify:
-        _notify(_with_db(lambda conn: search_summary(conn, before)) + (" ⚠️ Alguna fuente falló." if code else ""))
+        _notify(_with_db(lambda conn: search_summary(conn, before)) + (" ⚠️ Some source failed." if code else ""))
     return code
 
 
@@ -58,18 +58,18 @@ def _job_ids(conn) -> set[str]:
 
 
 def search_summary(conn, before: set[str]) -> str:
-    """«71 ofertas nuevas, 4 para ti»: para ti = las nuevas que salen en /pendientes (mismos filtros y nota)."""
+    """"71 new offers, 4 for you": for you = the new ones listed in /pending (same filters and score)."""
     from job_radar import digest
     new = _job_ids(conn) - before
     if not new:
-        return "🔎 Búsqueda terminada: 0 ofertas nuevas."
-    text = f"🔎 Búsqueda terminada: {len(new)} oferta{'s' if len(new) != 1 else ''} nueva{'s' if len(new) != 1 else ''}"
+        return "🔎 Search finished: 0 new offers."
+    text = f"🔎 Search finished: {len(new)} new offer{'s' if len(new) != 1 else ''}"
     try:
         mine = len(new & {job["id_hash"] for job in digest.pending(conn)})
-    except Exception as e:      # p. ej. un YAML roto: el aviso sale igual, sin ese dato
-        print(f"[aviso] ⚠️ {type(e).__name__}: {e}")
+    except Exception as e:      # e.g. a broken YAML: the notice still goes out, without that figure
+        print(f"[notice] ⚠️ {type(e).__name__}: {e}")
         return text + "."
-    return text + (f", {mine} para ti. /pendientes para verlas." if mine else ", ninguna para ti.")
+    return text + (f", {mine} for you. /pending to see them." if mine else ", none for you.")
 
 
 def _notify(text: str) -> None:
@@ -78,14 +78,14 @@ def _notify(text: str) -> None:
 
 
 def _ingest(args) -> int:
-    # Primero se leen todas las fuentes (red, minutos) y solo después se abre la base: DuckDB admite un solo
-    # proceso escritor y así el bot casi nunca la encuentra ocupada.
+    # First every source is read (network, minutes) and only then the database is opened: DuckDB allows a single
+    # writer process, so the bot hardly ever finds it busy.
     fetched = []
     for name in (list(SOURCES) if args.source == "all" else [args.source]):
         try:
             jobs, partial = SOURCES[name](args)
             error = "; ".join(f"{k}: {v}" for k, v in partial.items()) or None
-        except Exception as e:  # la corrida queda registrada aunque la fuente falle
+        except Exception as e:  # the run is recorded even if the source fails
             jobs, error = [], f"{type(e).__name__}: {e}"
         fetched.append((name, jobs, error))
     conn = store.connect(wait=120)
@@ -93,13 +93,13 @@ def _ingest(args) -> int:
     for name, jobs, error in fetched:
         summary = store.save(conn, jobs, name, error)
         failed = failed or (error is not None and not jobs)
-        print(f"[{name}] leídas: {summary['fetched']} · únicas en el lote: {summary['unique_in_batch']} · "
-              f"nuevas: {summary['inserted']} · ya existían: {summary['updated']}" + (f" · ⚠️ {error}" if error else ""))
+        print(f"[{name}] read: {summary['fetched']} · unique in the batch: {summary['unique_in_batch']} · "
+              f"new: {summary['inserted']} · already known: {summary['updated']}" + (f" · ⚠️ {error}" if error else ""))
     try:
         r = radar.refresh(conn)
-        print(f"[radar] ofertas: {r['jobs']} · en el radar: {r['in_radar']} · con skills: {r['with_skills']} · "
-              f"menciones: {r['mentions']} · nota ≥ umbral: {r['passing']}")
-    except Exception as e:  # un YAML roto no debe impedir guardar la ingesta, pero la corrida queda como fallida
+        print(f"[radar] offers: {r['jobs']} · on the radar: {r['in_radar']} · with skills: {r['with_skills']} · "
+              f"menciones: {r['mentions']} · score ≥ threshold: {r['passing']}")
+    except Exception as e:  # a broken YAML must not stop the ingest from being saved, but the run counts as failed
         print(f"[radar] ⚠️ {type(e).__name__}: {e}")
         failed = True
     if args.alerts and not failed:
@@ -107,9 +107,9 @@ def _ingest(args) -> int:
             from job_radar import digest
             client, chat_id = _telegram()
             sent = digest.send_alerts(conn, client, chat_id)
-            print(f"[avisos] ofertas con nota alta enviadas: {sent}")
-        except Exception as e:  # un fallo de Telegram no invalida la ingesta
-            print(f"[avisos] ⚠️ {type(e).__name__}: {e}")
+            print(f"[alerts] high-score offers sent: {sent}")
+        except Exception as e:  # a Telegram failure does not invalidate the ingest
+            print(f"[alerts] ⚠️ {type(e).__name__}: {e}")
     store.export_parquet(conn)
     if args.validate and validate_report(conn) != 0:
         failed = True
@@ -117,7 +117,7 @@ def _ingest(args) -> int:
 
 
 def validate_report(conn) -> int:
-    from job_radar.validate import validate  # importa Great Expectations solo cuando hace falta
+    from job_radar.validate import validate  # imports Great Expectations only when needed
     rows = validate(conn)
     bad = [r for r in rows if not r["success"]]
     print(f"Validaciones: {len(rows) - len(bad)}/{len(rows)} correctas")
@@ -131,24 +131,24 @@ def stats(_args) -> int:
     conn = store.connect()
     total, distinct = conn.execute("SELECT count(*), count(DISTINCT id_hash) FROM jobs").fetchone()
     urls_dup = conn.execute("SELECT count(*) FROM (SELECT url FROM jobs GROUP BY url HAVING count(*) > 1)").fetchone()[0]
-    print(f"Ofertas: {total} · id_hash distintos: {distinct} · URLs repetidas: {urls_dup}")
+    print(f"Offers: {total} · distinct id_hash: {distinct} · repeated URLs: {urls_dup}")
     for row in conn.execute("SELECT work_mode, schedule, count(*) FROM jobs GROUP BY ALL ORDER BY 3 DESC").fetchall():
         print(f"  {row[0]:8} {row[1]:10} {row[2]}")
-    print("Últimas corridas:")
+    print("Latest runs:")
     for r in conn.execute("SELECT run_at, source, fetched, unique_in_batch, inserted, updated, error "
                           "FROM ingest_runs ORDER BY run_at DESC LIMIT 5").fetchall():
-        print(f"  {r[0]:%Y-%m-%d %H:%M} {r[1]} leídas={r[2]} únicas={r[3]} nuevas={r[4]} existían={r[5]}"
+        print(f"  {r[0]:%Y-%m-%d %H:%M} {r[1]} read={r[2]} unique={r[3]} new={r[4]} known={r[5]}"
               + (f" error={r[6]}" if r[6] else ""))
     return 0 if total == distinct and urls_dup == 0 else 1
 
 
 def radar_report(args) -> int:
     conn = store.connect()
-    radar.refresh(conn)   # siempre con los YAML actuales: si cambiaste roles o skills, se ve al momento
-    print(f"Radar de skills · ofertas vistas en los últimos {args.days} días")
+    radar.refresh(conn)   # always with the current YAML files: if you changed roles or skills, it shows right away
+    print(f"Skills radar · offers seen in the last {args.days} days")
     for r in radar.report(conn, days=args.days, top=args.top, role=args.role):
-        warn = "" if r["reliable"] else f" · ⚠️ menos de {radar.MIN_SAMPLE}, poco fiable"
-        print(f"\n{r['label']} — {r['jobs']} ofertas · {r['described']} con descripción{warn}")
+        warn = "" if r["reliable"] else f" · ⚠️ fewer than {radar.MIN_SAMPLE}, not reliable"
+        print(f"\n{r['label']} — {r['jobs']} offers · {r['described']} with description{warn}")
         for s in r["skills"]:
             print(f"  {s['skill']:22} {s['pct']:>4.0%}  ({s['count']})")
     return 0
@@ -158,20 +158,20 @@ def _telegram():
     from job_radar.telegram import Telegram
     chat_id = env("TELEGRAM_CHAT_ID")
     if not chat_id:
-        raise SystemExit("Falta TELEGRAM_CHAT_ID en .env")
+        raise SystemExit("TELEGRAM_CHAT_ID is missing in .env")
     return Telegram(env("TELEGRAM_BOT_TOKEN"), env("TELEGRAM_THREAD_ID")), chat_id
 
 
 def digest_cmd(args) -> int:
     from job_radar import digest
     conn = store.connect(wait=120)
-    if args.dry_run:   # no envía ni marca nada: para revisar el mensaje
+    if args.dry_run:   # sends and marks nothing: to check the message
         result = digest.send_daily(conn, None, None, dry_run=True)
-        print(result["message"] or "(nada que enviar)")
+        print(result["message"] or "(nothing to send)")
         return 0
     client, chat_id = _telegram()
     result = digest.send_daily(conn, client, chat_id)
-    print(f"[digest] enviadas: {result['sent']} · esperando: {result['waiting']}")
+    print(f"[digest] sent: {result['sent']} · waiting: {result['waiting']}")
     return 0
 
 
@@ -191,10 +191,10 @@ def profile_cmd(args) -> int:
 
     from job_radar import scoring
     if not scoring.PROFILE_FILE.exists():
-        raise SystemExit("Falta config/profile.yaml: cópialo de config/profile.example.yaml")
+        raise SystemExit("config/profile.yaml is missing: copy it from config/profile.example.yaml")
     skills, added, removed = scoring.update_profile_skills(Path(args.from_cv).expanduser())
-    print(f"{len(skills)} skills en config/profile.yaml: {', '.join(skills)}")
-    print(f"  añadidas: {', '.join(added) or '—'} · quitadas: {', '.join(removed) or '—'}")
+    print(f"{len(skills)} skills in config/profile.yaml: {', '.join(skills)}")
+    print(f"  added: {', '.join(added) or '—'} · removed: {', '.join(removed) or '—'}")
     return 0
 
 
@@ -209,21 +209,21 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("ingest")
     p.add_argument("--source", choices=["all", *SOURCES], default="all")
     p.add_argument("--days", type=int, default=3)
-    p.add_argument("--no-validate", dest="validate", action="store_false", help="No correr Great Expectations")
-    p.add_argument("--notify", action="store_true", help="Avisar por Telegram al terminar (lo usa /buscar)")
-    p.add_argument("--alerts", action="store_true", help="Enviar por Telegram las nuevas con nota alta (timer)")
+    p.add_argument("--no-validate", dest="validate", action="store_false", help="Skip Great Expectations")
+    p.add_argument("--notify", action="store_true", help="Notify by Telegram when done (used by /update)")
+    p.add_argument("--alerts", action="store_true", help="Send the new high-score offers by Telegram (timer)")
     sub.add_parser("validate")
     sub.add_parser("stats")
     sub.add_parser("export")
     p = sub.add_parser("digest")
-    p.add_argument("--dry-run", action="store_true", help="Mostrar el mensaje sin enviarlo ni marcar nada")
+    p.add_argument("--dry-run", action="store_true", help="Show the message without sending it or marking anything")
     sub.add_parser("bot")
     p = sub.add_parser("profile")
-    p.add_argument("--from-cv", required=True, help="CV en texto o Markdown (se lee en local; no se guarda)")
+    p.add_argument("--from-cv", required=True, help="CV as text or Markdown (read locally; not stored)")
     p = sub.add_parser("radar")
-    p.add_argument("--days", type=int, default=30, help="Ofertas vistas en los últimos N días")
-    p.add_argument("--top", type=int, default=10, help="Skills por familia")
-    p.add_argument("--role", help="Solo una familia (key de config/roles.yaml)")
+    p.add_argument("--days", type=int, default=30, help="Offers seen in the last N days")
+    p.add_argument("--top", type=int, default=10, help="Skills per family")
+    p.add_argument("--role", help="Only one family (key in config/roles.yaml)")
     args = parser.parse_args(argv)
     commands = {"ingest": ingest, "stats": stats, "export": export, "radar": radar_report, "digest": digest_cmd, "bot": bot_cmd, "profile": profile_cmd,
                 "validate": lambda _a: validate_report(store.connect())}

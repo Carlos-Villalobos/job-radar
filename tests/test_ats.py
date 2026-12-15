@@ -1,4 +1,4 @@
-"""Lectores ATS con respuestas simuladas: ninguna prueba sale a internet."""
+"""ATS readers with simulated answers: no test goes online."""
 import pytest
 import requests
 
@@ -13,9 +13,9 @@ GREENHOUSE = {"jobs": [
      "location": {"name": "Madrid, Spain"}, "first_published": "2026-10-10T09:00:00Z",
      "content": "&lt;p&gt;Part-time, 20 hours per week. &lt;b&gt;Python&lt;/b&gt; &amp;amp; Selenium.&lt;/p&gt;"},
     {"id": 2, "title": "Account Executive", "absolute_url": "https://job-boards.greenhouse.io/acme/jobs/2",
-     "location": {"name": "Madrid"}, "content": ""},                       # fuera: título
+     "location": {"name": "Madrid"}, "content": ""},                       # out: title
     {"id": 3, "title": "Data Engineer", "absolute_url": "https://job-boards.greenhouse.io/acme/jobs/3",
-     "location": {"name": "Austin, TX"}, "content": "<p>Spark</p>"},        # fuera: lugar
+     "location": {"name": "Austin, TX"}, "content": "<p>Spark</p>"},        # out: place
 ]}
 LEVER = [{"id": "abc", "text": "Data Analyst", "hostedUrl": "https://jobs.lever.co/acme/abc",
           "categories": {"location": "Barcelona", "commitment": "Full-time"}, "workplaceType": "remote",
@@ -59,7 +59,7 @@ def test_greenhouse_filters_and_normalizes(fake_api):
 
 
 def test_lever_uses_structured_fields_and_eu_fallback(fake_api):
-    fake_api["https://api.eu.lever.co/v0/postings/acme"] = FakeResponse(LEVER)  # la cuenta vive en la UE
+    fake_api["https://api.eu.lever.co/v0/postings/acme"] = FakeResponse(LEVER)  # the account lives in the EU
     jobs, _ = ats.fetch({"companies": [{"name": "Acme", "ats": "lever", "id": "acme"}], "filters": FILTERS})
     assert [(j.title, j.work_mode, j.schedule) for j in jobs] == [("Data Analyst", "remote", "full_time")]
 
@@ -72,11 +72,11 @@ def test_ashby_workplace_and_employment_type(fake_api):
 
 def test_one_company_failing_does_not_stop_the_rest(fake_api):
     fake_api["https://api.ashbyhq.com/posting-api/job-board/acme"] = FakeResponse(ASHBY)
-    config = {"companies": [{"name": "Caída", "ats": "greenhouse", "id": "nope"},
+    config = {"companies": [{"name": "Down", "ats": "greenhouse", "id": "nope"},
                             {"name": "Rara", "ats": "workday", "id": "x"},
                             {"name": "Acme", "ats": "ashby", "id": "acme"}], "filters": FILTERS}
     jobs, errors = ats.fetch(config)
-    assert len(jobs) == 1 and set(errors) == {"Caída", "Rara"}
+    assert len(jobs) == 1 and set(errors) == {"Down", "Rara"}
 
 
 def test_real_config_is_valid():
@@ -125,7 +125,7 @@ def test_workday_without_country_is_an_error(fake_api):
     fake_api[("POST", f"{WD}/jobs")] = FakeResponse({"total": 0, "facets": [], "jobPostings": []})
     _, errors = ats.fetch({"companies": [{"name": "Acme", "ats": "workday",
                                           "id": "https://acme.wd3.myworkdayjobs.com/Careers"}], "filters": FILTERS_ES})
-    assert "país" in errors["Acme"]
+    assert "country" in errors["Acme"]
 
 
 def test_sitemap_follows_index_filters_and_respects_robots(fake_api):
@@ -154,7 +154,7 @@ def test_slug_title():
 def test_sitemap_does_not_download_known_pages(fake_api):
     site = "https://careers.acme.com"
     fake_api[f"{site}/sitemap.xml"] = FakeResponse({}, text=f"<urlset><url><loc>{site}/job/Madrid-QA-Engineer/1/</loc></url></urlset>")
-    known = frozenset({f"{site}/job/Madrid-QA-Engineer/1"})          # sin página simulada: si la pidiera, fallaría
+    known = frozenset({f"{site}/job/Madrid-QA-Engineer/1"})          # no simulated page: requesting it would fail
     jobs, errors = ats.fetch({"companies": [{"name": "Acme", "ats": "sitemap", "id": site}], "filters": FILTERS_ES},
                              known_urls=known)
     assert errors == {} and len(jobs) == 1 and not jobs[0].complete
@@ -179,17 +179,17 @@ def test_detect_portal_from_url(fake_api):
     fake_api[f"{site}/sitemap.xml"] = FakeResponse({}, text=f"<urlset><url><loc>{site}/acme/job/Madrid-QA/1/</loc></url></urlset>")
     assert ats.detect(f"{site}/acme/search/?location=ES") == {"ats": "sitemap", "id": site, "pattern": "/acme/job/"}
     with pytest.raises(ValueError):
-        ats.detect("https://nada.example.com/careers")          # sin sitemap con vacantes
+        ats.detect("https://nada.example.com/careers")          # no sitemap with jobs
 
 
 def test_add_company_writes_companies_file_and_rejects_duplicates(fake_api):
     fake_api["https://boards-api.greenhouse.io/v1/boards/nueva/jobs"] = FakeResponse({"jobs": []})
     assert ats.add_company("Nueva", "https://job-boards.greenhouse.io/nueva") == {
         "name": "Nueva", "ats": "greenhouse", "id": "nueva"}
-    assert ats.load_config()["companies"][-1]["name"] == "Nueva"             # la ingesta ya la ve
-    with pytest.raises(ValueError, match="ya la tengo"):
+    assert ats.load_config()["companies"][-1]["name"] == "Nueva"             # the ingest already sees it
+    with pytest.raises(ValueError, match="I already have it"):
         ats.add_company("nueva", "https://job-boards.greenhouse.io/otra")
-    with pytest.raises(ValueError, match="ya la tengo"):
+    with pytest.raises(ValueError, match="I already have it"):
         ats.add_company("Fever 2", "https://job-boards.greenhouse.io/feverup")
 
 
@@ -206,7 +206,7 @@ def test_page_keeps_only_the_marked_description(fake_api):
     first, second, third = (ats._page(f"https://x.test/{i}")[1] for i in (1, 2, 3))
     assert "Playwright" in first and "SQL" in first and "Cobol" not in first
     assert "Playwright" in second and "Cobol" not in second and "<p>" not in second
-    assert "Cobol" in third                                    # sin descripción marcada: la página entera, como antes
+    assert "Cobol" in third                                    # no marked description: the whole page, as before
 
 
 WD_COMPANY = {"name": "Acme", "ats": "workday", "id": "https://acme.wd3.myworkdayjobs.com/Careers"}
@@ -224,14 +224,14 @@ def _workday_detail(name):
 
 def test_workday_does_not_download_known_jobs(fake_api):
     _workday_list(fake_api, "Vieja", "Nueva")
-    fake_api[f"{WD}/job/Madrid/Nueva"] = _workday_detail("Nueva")            # «Vieja» sin simular: pedirla daría 404
+    fake_api[f"{WD}/job/Madrid/Nueva"] = _workday_detail("Nueva")            # "Vieja" is not simulated: requesting it would give 404
     known = frozenset({"https://acme.wd3.myworkdayjobs.com/Careers/job/Madrid/Vieja"})
     jobs, errors = ats.fetch({"companies": [WD_COMPANY], "filters": FILTERS_ES}, known_urls=known)
     assert errors == {} and [(j.title, j.complete) for j in jobs] == [("QA Vieja", False), ("QA Nueva", True)]
 
 
 def test_workday_429_keeps_what_was_read_and_stops_asking(fake_api, monkeypatch):
-    _workday_list(fake_api, "A", "Cerrada", "B", "C", "Vieja")               # «Cerrada»: 404, no corta la lectura
+    _workday_list(fake_api, "A", "Cerrada", "B", "C", "Vieja")               # "Cerrada": 404, it does not stop the reading
     fake_api[f"{WD}/job/Madrid/A"] = _workday_detail("A")
     fake_api[f"{WD}/job/Madrid/B"] = FakeResponse({}, 429)
     asked, get = [], ats.requests.get
@@ -239,7 +239,7 @@ def test_workday_429_keeps_what_was_read_and_stops_asking(fake_api, monkeypatch)
     known = frozenset({"https://acme.wd3.myworkdayjobs.com/Careers/job/Madrid/Vieja"})
     jobs, errors = ats.fetch({"companies": [WD_COMPANY], "filters": FILTERS_ES}, known_urls=known)
     assert [j.title for j in jobs] == ["QA A", "QA B", "QA C", "QA Vieja"] and "429" in errors["Acme"]
-    assert [j.complete for j in jobs] == [True, False, False, False]         # B y C entran con lugar y enlace
+    assert [j.complete for j in jobs] == [True, False, False, False]         # B and C get in with place and link
     assert jobs[2].location == "Madrid, Spain" and jobs[2].url.endswith("/job/Madrid/C")
     assert f"{WD}/job/Madrid/C" not in asked
 
@@ -314,7 +314,7 @@ def test_moving_from_workday_to_eightfold_updates_link_and_keeps_status(tmp_path
         ("https://e.com/1", "eightfold", "postulada", "n", "Selenium")]
 
 
-def test_misma_empresa_en_dos_portales_no_se_tapan_los_errores(monkeypatch):
+def test_same_company_on_two_portals_keeps_both_errors(monkeypatch):
     def falla(company, filters, known):
         raise requests.HTTPError("429")
     monkeypatch.setitem(ats.SPECIAL, "workday", falla)
@@ -324,7 +324,7 @@ def test_misma_empresa_en_dos_portales_no_se_tapan_los_errores(monkeypatch):
     assert set(errors) == {"HP (eightfold)", "HP (workday)"}
 
 
-def test_manfred_lee_empresa_ciudad_remoto_y_salario(monkeypatch):
+def test_manfred_reads_company_city_remote_and_salary(monkeypatch):
     import json
     offer = {"title": "Data Engineer", "company": "Emerald Stay", "status": "ACTIVE", "remote": 50,
              "salaryMin": 40, "salaryMax": 48, "locationsSummary": {"trimmedCities": ["Barcelona"]},
@@ -358,4 +358,4 @@ def test_local_file_overrides_boards_and_filters(tmp_path):
     ats.LOCAL.write_text("boards:\n  enabled: [usal]\nfilters:\n  countries: [portugal]\n")
     config = ats.load_config()
     assert config["boards"]["enabled"] == ["usal"] and config["filters"]["countries"] == ["portugal"]
-    assert config["boards"]["jobicy_geo"] == "spain"              # lo que no pones sigue como en sources.yaml
+    assert config["boards"]["jobicy_geo"] == "spain"              # what you leave out stays as in sources.yaml

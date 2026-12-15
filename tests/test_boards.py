@@ -1,4 +1,4 @@
-"""Portales de empleo con respuestas simuladas: ninguna prueba sale a internet."""
+"""Job boards with simulated answers: no test goes online."""
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -40,11 +40,11 @@ def test_remotive_filters_region_title_and_age(routes):
          "candidate_required_location": "Europe", "publication_date": RECENT, "description": "<p>x</p>",
          "job_type": "full_time"},
         {"id": 2, "title": "QA Engineer", "company_name": "B", "url": "https://remotive.com/2",
-         "candidate_required_location": "USA only", "publication_date": RECENT},              # región no válida
+         "candidate_required_location": "USA only", "publication_date": RECENT},              # region not valid
         {"id": 3, "title": "QA Engineer", "company_name": "C", "url": "https://remotive.com/3",
-         "candidate_required_location": "Worldwide", "publication_date": OLD},                # vieja
+         "candidate_required_location": "Worldwide", "publication_date": OLD},                # old
         {"id": 4, "title": "Sales Rep", "company_name": "D", "url": "https://remotive.com/4",
-         "candidate_required_location": "Worldwide", "publication_date": RECENT}]})           # título
+         "candidate_required_location": "Worldwide", "publication_date": RECENT}]})           # title
     jobs, errors = run("remotive")
     assert errors == {} and [(j.company, j.work_mode, j.schedule, j.source) for j in jobs] == [
         ("A", "remote", "full_time", "remotive")]
@@ -90,4 +90,4 @@ def test_ecyl_format_change_is_an_error(routes):
 
 def test_unknown_board():
     _, errors = boards.fetch({"boards": {"enabled": ["monster"]}, "filters": FILTERS})
-    assert "no soportado" in errors["monster"]
+    assert "unsupported" in errors["monster"]

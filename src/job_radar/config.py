@@ -1,4 +1,4 @@
-"""Rutas y variables de entorno. Los secretos viven en .env (nunca en git)."""
+"""Paths and environment variables. Secrets live in .env (never in git)."""
 import os
 from pathlib import Path
 

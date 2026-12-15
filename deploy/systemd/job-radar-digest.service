@@ -1,6 +1,6 @@
-# Digest diario por Telegram. Plantilla: scripts/install_systemd.sh sustituye __DIR__ y __USER__.
+# Daily digest by Telegram. Template: scripts/install_systemd.sh replaces __DIR__ and __USER__.
 [Unit]
-Description=job-radar: digest diario por Telegram
+Description=job-radar: daily digest by Telegram
 Wants=network-online.target
 After=network-online.target
 

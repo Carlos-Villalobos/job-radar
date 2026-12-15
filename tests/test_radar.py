@@ -1,4 +1,4 @@
-"""Radar: roles + skills sobre una base temporal con ofertas inventadas."""
+"""Radar: roles + skills on a temporary database with made-up offers."""
 from job_radar import radar, store
 from job_radar.normalize import build_job
 from job_radar.roles import Role
@@ -15,9 +15,9 @@ def make_db(tmp_path):
     conn = store.connect(tmp_path / "jobs.duckdb")
     store.save(conn, [
         job("QA Automation Engineer", "Acme", "We test with Python, Pytest and Selenium. Python again.", n=1),
-        job("QA Engineer", "Beta", complete=False, n=2),                       # correo: sin descripción
+        job("QA Engineer", "Beta", complete=False, n=2),                       # email: no description
         job("Senior Python Developer", "GitLab", "SQL and Spark. GitLab is remote-first.", n=3),
-        job("Treasury Analyst", "Acme", "Excel and SQL", n=4),                 # other: no entra en el radar
+        job("Treasury Analyst", "Acme", "Excel and SQL", n=4),                 # other: not on the radar
     ], "test")
     return conn
 
@@ -30,7 +30,7 @@ def test_build_assigns_roles_and_skills(tmp_path):
     assert roles == {"QA Automation Engineer": "qa_sdet", "QA Engineer": "qa_sdet",
                      "Senior Python Developer": "python_backend", "Treasury Analyst": "other"}
     skills = {s for (s,) in conn.execute("SELECT skill FROM job_skills").fetchall()}
-    assert skills == {"python", "pytest", "selenium", "sql", "spark"}   # sin "gitlab" (es la empresa) ni "excel"
+    assert skills == {"python", "pytest", "selenium", "sql", "spark"}   # without "gitlab" (the company) or "excel"
 
 
 def test_build_is_idempotent(tmp_path):

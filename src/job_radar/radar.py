@@ -1,18 +1,18 @@
-"""Radar de skills: qué piden las ofertas de cada familia de roles.
+"""Skills radar: what the offers of each role family ask for.
 
-`job_roles` y `job_skills` son tablas DERIVADAS: se recalculan enteras desde `jobs` + config/roles.yaml +
-config/skills.yaml en cada corrida. Si cambias un YAML, la siguiente corrida reclasifica todo el histórico;
-no hay que migrar nada.
+`job_roles` and `job_skills` are DERIVED tables: they are rebuilt from `jobs` + config/roles.yaml +
+config/skills.yaml on every run. If you change a YAML file, the next run reclassifies everything; there is
+nothing to migrate.
 
-  job_roles  (id_hash, role)              una fila por oferta; role = key de roles.yaml u "other"
-  job_skills (id_hash, skill, category)   una fila por skill encontrada; solo ofertas del radar con descripción
+  job_roles  (id_hash, role)              one row per offer; role = key in roles.yaml or "other"
+  job_skills (id_hash, skill, category)   one row per skill found; only radar offers with a description
 """
 from datetime import datetime, timezone
 
 from job_radar.roles import OTHER, Role, assign_role, load_roles
 from job_radar.skills import Skill, extract_skills, load_skills
 
-MIN_SAMPLE = 10   # con menos ofertas con descripción, los % de un rol se marcan como poco fiables
+MIN_SAMPLE = 10   # with fewer offers with description, a role's % are flagged as not reliable
 
 TABLES = """
 CREATE OR REPLACE TABLE job_roles (id_hash VARCHAR PRIMARY KEY, role VARCHAR NOT NULL);
@@ -26,7 +26,7 @@ CREATE OR REPLACE TABLE job_skills (
 
 
 def build(conn, skills: list[Skill] | None = None, roles: list[Role] | None = None) -> dict:
-    """Recalcula job_roles y job_skills desde cero. Devuelve un resumen."""
+    """Rebuilds job_roles and job_skills from scratch. Returns a summary."""
     skills = load_skills() if skills is None else skills
     roles = load_roles() if roles is None else roles
     category = {s.name: s.category for s in skills}
@@ -35,10 +35,10 @@ def build(conn, skills: list[Skill] | None = None, roles: list[Role] | None = No
             "SELECT id_hash, title, company, description, complete FROM jobs").fetchall():
         role = assign_role(title, roles)
         job_roles.append((id_hash, role))
-        # Solo se extraen skills de las ofertas del radar con descripción: las demás no aportan y así es rápido
+        # Skills are only extracted from radar offers with a description: the rest add nothing, and this keeps it fast
         if role != OTHER and complete:
             job_skills += [(id_hash, s, category[s]) for s in sorted(extract_skills(description, skills, company))]
-    conn.begin()   # todo o nada: el radar nunca queda a medio escribir
+    conn.begin()   # all or nothing: the radar is never left half written
     try:
         conn.execute(TABLES)
         if job_roles:
@@ -54,7 +54,7 @@ def build(conn, skills: list[Skill] | None = None, roles: list[Role] | None = No
 
 
 def refresh(conn, roles: list[Role] | None = None) -> dict:
-    """Todo lo derivado de una vez: roles, skills y la puntuación frente a tu perfil (scoring.py)."""
+    """Everything derived at once: roles, skills and the score against your profile (scoring.py)."""
     from job_radar import scoring
     summary = build(conn, roles=roles)
     return {**summary, **scoring.build(conn)}
@@ -62,9 +62,9 @@ def refresh(conn, roles: list[Role] | None = None) -> dict:
 
 def report(conn, days: int = 30, top: int = 10, role: str | None = None,
            roles: list[Role] | None = None) -> list[dict]:
-    """Por familia (en el orden de roles.yaml): ofertas vistas en los últimos `days` días y sus `top` skills.
+    """Per family (in roles.yaml order): offers seen in the last `days` days and their `top` skills.
 
-    El % de cada skill se calcula sobre las ofertas CON descripción (las de correo no tienen texto que leer).
+    Each skill's % is computed over the offers WITH a description (email ones have no text to read).
     """
     roles = load_roles() if roles is None else roles
     since = datetime.now(timezone.utc).timestamp() - days * 86400

@@ -1,9 +1,10 @@
-"""Seguimiento de tus postulaciones: estados, notas, recordatorios y exportación a CSV.
+"""Application tracker: statuses, notes, reminders and CSV export.
 
-Estados (como en el sistema anterior):
+Statuses are stored in Spanish (and so is the API); LABELS is what the bot shows:
   nueva → preparando → postulada → entrevista → oferta | rechazada
-  descartada (no te interesa) · archivada (cerrada, para no verla más)
-Cada oferta tiene un número fijo (#N) para usarlo en el bot: /ver 123, /nota 123 …, /postule 123.
+  (new → preparing → applied → interview → offer | rejected)
+  descartada (discarded: not interested) · archivada (archived: closed, out of sight)
+Each offer has a fixed number (#N) to use in the bot: /show 123, /note 123 …, /apply 123.
 """
 import csv
 import io
@@ -14,13 +15,15 @@ from datetime import datetime, timedelta, timezone
 STATUSES = ("nueva", "preparando", "postulada", "entrevista", "oferta", "rechazada", "descartada", "archivada")
 ICON = {"nueva": "🆕", "preparando": "📝", "postulada": "✅", "entrevista": "🗣", "oferta": "🎉",
         "rechazada": "🚫", "descartada": "❌", "archivada": "🗄"}
-ALIASES = {"aplicada": "postulada"}           # nombre de la fase 3: botones de mensajes antiguos
+LABELS = {"nueva": "new", "preparando": "preparing", "postulada": "applied", "entrevista": "interview", "oferta": "offer",
+          "rechazada": "rejected", "descartada": "discarded", "archivada": "archived"}      # what the bot shows
+ALIASES = {"aplicada": "postulada", **{label: status for status, label in LABELS.items()}}   # "aplicada": old buttons
 
 
 def normalize(status: str) -> str:
     status = ALIASES.get(status, status)
     if status not in STATUSES:
-        raise ValueError(f"estado no válido: {status}")
+        raise ValueError(f"invalid status: {status}")
     return status
 
 
@@ -32,17 +35,17 @@ def find(conn, n: int) -> dict | None:
 
 
 def set_status(conn, id_hash: str, status: str, note: str = "") -> dict | None:
-    """Cambia el estado (y añade una nota opcional). Devuelve {n, title} o None si la oferta no existe."""
+    """Changes the status (and adds an optional note). Returns {n, title}, or None if the offer does not exist."""
     status = normalize(status)
     row = conn.execute("UPDATE jobs SET status = ?, status_at = ? WHERE id_hash = ? RETURNING n, title",
                        [status, datetime.now(timezone.utc), id_hash]).fetchone()
     if row and note:
-        add_note(conn, id_hash, f"[{status}] {note}")
+        add_note(conn, id_hash, f"[{LABELS[status]}] {note}")
     return {"n": row[0], "title": row[1]} if row else None
 
 
 def add_note(conn, id_hash: str, text: str) -> bool:
-    """Añade una línea con fecha a las notas (no borra las anteriores)."""
+    """Adds a dated line to the notes (earlier ones are kept)."""
     line = f"{datetime.now(timezone.utc):%d/%m} {text.strip()}"
     row = conn.execute("""UPDATE jobs SET notes = CASE WHEN notes IS NULL OR notes = '' THEN ? ELSE notes || chr(10) || ? END
                           WHERE id_hash = ? RETURNING n""", [line, line, id_hash]).fetchone()
@@ -50,7 +53,7 @@ def add_note(conn, id_hash: str, text: str) -> bool:
 
 
 def counts(conn) -> dict[str, int]:
-    """Ofertas por estado, sin contar las nuevas que nunca te llegaron (solo las enviadas o ya tocadas)."""
+    """Offers by status, leaving out the new ones you never received (only those sent or already touched)."""
     rows = conn.execute("""
         SELECT status, count(*) FROM jobs
         WHERE status <> 'nueva' OR id_hash IN (SELECT id_hash FROM digest_items)
@@ -59,7 +62,7 @@ def counts(conn) -> dict[str, int]:
 
 
 def follow_ups(conn, days: int = 7) -> list[dict]:
-    """Postuladas hace `days` días o más sin cambio de estado: toca escribir o preguntar."""
+    """Applied `days` days ago or more with no status change: time to write or ask."""
     since = datetime.now(timezone.utc) - timedelta(days=days)
     cursor = conn.execute("""SELECT n, title, company, url, status_at FROM jobs
                              WHERE status = 'postulada' AND status_at <= ? ORDER BY status_at""", [since])
@@ -71,7 +74,7 @@ CSV_COLUMNS = ["n", "status", "title", "company", "location", "work_mode", "sche
 
 
 def export_csv(conn) -> bytes:
-    """Las ofertas que has tocado (cualquier estado distinto de nueva, o con notas), para abrir en Excel."""
+    """The offers you touched (any status other than new, or with notes), to open in Excel."""
     cursor = conn.execute(f"""
         SELECT {', '.join('r.role' if c == 'role' else f'j.{c}' for c in CSV_COLUMNS)}
         FROM jobs j LEFT JOIN job_roles r USING (id_hash)
@@ -82,10 +85,10 @@ def export_csv(conn) -> bytes:
     writer.writerow(CSV_COLUMNS)
     for row in cursor.fetchall():
         writer.writerow(["" if v is None else (f"{v:%Y-%m-%d %H:%M}" if isinstance(v, datetime) else v) for v in row])
-    return out.getvalue().encode("utf-8-sig")       # con BOM: Excel abre bien los acentos
+    return out.getvalue().encode("utf-8-sig")       # with BOM: Excel shows accents correctly
 
 
-# Palabras que no ayudan a encontrar una vacante (ni a decidir si dos se parecen)
+# Words that do not help to find a job (or to decide whether two are alike)
 STOPWORDS = {"de", "del", "la", "el", "los", "las", "y", "e", "en", "a", "para", "con", "por", "the", "and", "of", "in",
              "for", "to", "with", "at", "m", "f", "d", "h", "x", "mf", "fm", "hm", "100", "remote", "remoto",
              "hybrid", "híbrido", "hibrido", "senior", "junior", "sr", "jr", "ii", "iii", "i"}
@@ -113,8 +116,8 @@ LIMIT ?
 
 def search(conn, query: str, limit: int = 10, exclude: str = "", min_matched: int = 1,
            order: str = "score DESC NULLS LAST, similarity DESC") -> list[dict]:
-    """Vacantes por nombre o empresa: primero las que tienen más palabras de la búsqueda, luego las de mejor
-    nota y, a igualdad, las de título más parecido (similitud Jaro-Winkler, por si está escrito distinto)."""
+    """Jobs by name or company: first those matching more words of the search, then the best scores and, when
+    tied, the most similar titles (Jaro-Winkler similarity, in case it is spelled differently)."""
     words = _words(query)
     if not words:
         return []
@@ -123,20 +126,20 @@ def search(conn, query: str, limit: int = 10, exclude: str = "", min_matched: in
 
 
 def similar(conn, n: int, limit: int = 10) -> tuple[dict | None, list[dict]]:
-    """Vacantes parecidas a la #n: comparten al menos la mitad de las palabras clave de su título."""
+    """Jobs similar to #n: they share at least half of the keywords in its title."""
     job = find(conn, n)
     if job is None:
         return None, []
     words = _words(job["title"])
     return job, search(conn, job["title"], limit, exclude=job["id_hash"], min_matched=max(1, (len(words) + 1) // 2),
-                       order="similarity DESC, score DESC NULLS LAST")      # aquí manda el parecido, no la nota
+                       order="similarity DESC, score DESC NULLS LAST")      # similarity rules here, not the score
 
 
-APPLIED = ("postulada", "entrevista", "oferta", "rechazada")   # te postulaste (y lo que pasó después)
+APPLIED = ("postulada", "entrevista", "oferta", "rechazada")   # you applied (and what came after)
 
 
 def applied(conn) -> list[dict]:
-    """Ofertas a las que te postulaste, de la más reciente a la más antigua, con las skills que piden."""
+    """Offers you applied to, newest first, with the skills they ask for."""
     cursor = conn.execute(f"""
         SELECT j.id_hash, j.n, j.title, j.company, j.location, j.work_mode, j.schedule, j.weekly_hours,
                j.salary_min, j.salary_max, j.salary_currency, j.salary_period, j.url, j.status, j.status_at,

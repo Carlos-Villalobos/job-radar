@@ -1,20 +1,20 @@
-# [RELLENAR: nombre]
-[RELLENAR: título · ciudad · correo · LinkedIn]
+# [FILL IN: name]
+[FILL IN: headline · city · email · LinkedIn]
 
-Tu CV completo, con todo lo que has hecho: las skills eligen y reordenan lo que encaja con cada oferta.
+Your full CV, with everything you have done: the skills pick and reorder what fits each offer.
 
-## Resumen
-[RELLENAR]
+## Summary
+[FILL IN]
 
-## Experiencia
-### [RELLENAR: puesto — empresa (inicio – fin)]
-- [RELLENAR]
+## Experience
+### [FILL IN: position — company (start – end)]
+- [FILL IN]
 
-## Educación
-[RELLENAR]
+## Education
+[FILL IN]
 
-## Habilidades
-[RELLENAR]
+## Skills
+[FILL IN]
 
-## Idiomas
-[RELLENAR]
+## Languages
+[FILL IN]

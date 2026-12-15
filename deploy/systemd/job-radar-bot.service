@@ -1,6 +1,6 @@
-# Bot de Telegram (long polling: solo conexiones de salida, sin puertos abiertos). Se reinicia si se cae.
+# Telegram bot (long polling: only outgoing connections, no open ports). Restarts if it crashes.
 [Unit]
-Description=job-radar: bot de Telegram
+Description=job-radar: Telegram bot
 Wants=network-online.target
 After=network-online.target
 

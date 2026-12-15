@@ -1,4 +1,4 @@
-# Mismo horario que los timers de systemd (hora de TZ, por defecto Madrid). La salida va a `docker compose logs cron`.
+# Same schedule as the systemd timers (TZ time, Madrid by default). The output goes to `docker compose logs cron`.
 SHELL=/bin/sh
 PATH=/usr/local/bin:/usr/bin:/bin
 5 9 * * *        root cd /app && python -m job_radar ingest > /proc/1/fd/1 2>&1

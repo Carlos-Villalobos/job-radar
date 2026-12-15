@@ -1,1 +1,1 @@
-"""job-radar: pipeline de ofertas de empleo y radar de skills."""
+"""job-radar: job offer pipeline and skills radar."""

@@ -1,7 +1,7 @@
-"""Almacenamiento en DuckDB (consultable con SQL) con copia en Parquet.
+"""Storage in DuckDB (queryable with SQL) with a Parquet copy.
 
-Deduplicación: `id_hash` es la clave primaria. Si una oferta ya existe, solo se actualiza `last_seen_at`, se
-añade la fuente a `sources` y, si la nueva versión es completa y la guardada no, se completan sus datos.
+Deduplication: `id_hash` is the primary key. If an offer already exists, only `last_seen_at` is updated, the source
+is added to `sources` and, if the new version is complete and the saved one is not, its data is completed.
 """
 import time
 from datetime import datetime, timezone
@@ -26,43 +26,43 @@ CREATE TABLE IF NOT EXISTS jobs (
     salary_currency VARCHAR,
     salary_period VARCHAR,
     description VARCHAR,
-    source VARCHAR NOT NULL,          -- primera fuente que la trajo
+    source VARCHAR NOT NULL,          -- first source that brought it
     source_id VARCHAR NOT NULL,
     url VARCHAR NOT NULL,
     complete BOOLEAN NOT NULL,
     posted_at TIMESTAMPTZ,
-    ingested_at TIMESTAMPTZ NOT NULL, -- primera vez que se guardó
+    ingested_at TIMESTAMPTZ NOT NULL, -- first time it was saved
     last_seen_at TIMESTAMPTZ NOT NULL,
-    sources VARCHAR[] NOT NULL,       -- todas las fuentes donde apareció
-    status VARCHAR NOT NULL DEFAULT 'nueva'   -- ver tracker.STATUSES
+    sources VARCHAR[] NOT NULL,       -- every source where it appeared
+    status VARCHAR NOT NULL DEFAULT 'nueva'   -- see tracker.STATUSES
 );
 CREATE TABLE IF NOT EXISTS ingest_runs (
     run_at TIMESTAMPTZ NOT NULL,
     source VARCHAR NOT NULL,
-    fetched INTEGER NOT NULL,         -- ofertas leídas (con repetidas)
+    fetched INTEGER NOT NULL,         -- offers read (with repeats)
     unique_in_batch INTEGER NOT NULL,
     inserted INTEGER NOT NULL,
     updated INTEGER NOT NULL,
     error VARCHAR
 );
--- Seguimiento (añadido en la fase 4; en bases anteriores se crea con la migración de abajo)
+-- Tracker (older databases get it through the migration below)
 CREATE SEQUENCE IF NOT EXISTS job_number START 1;
-CREATE TABLE IF NOT EXISTS job_scores (     -- derivada: scoring.build la recrea entera en cada corrida
+CREATE TABLE IF NOT EXISTS job_scores (     -- derived: scoring.build rebuilds it on every run
     id_hash VARCHAR PRIMARY KEY, score INTEGER NOT NULL, notes VARCHAR[] NOT NULL
 );
-CREATE TABLE IF NOT EXISTS digest_items (   -- ofertas ya enviadas en un digest (no se repiten)
+CREATE TABLE IF NOT EXISTS digest_items (   -- offers already sent in a digest (not repeated)
     id_hash VARCHAR PRIMARY KEY,
     sent_at TIMESTAMPTZ NOT NULL,
     message_id BIGINT
 );
 """
 
-# Cambios sobre bases ya creadas. Cada sentencia es idempotente: se pueden ejecutar en cada conexión.
+# Changes on existing databases. Each statement is idempotent: they can run on every connection.
 MIGRATIONS = """
-ALTER TABLE jobs ADD COLUMN IF NOT EXISTS n BIGINT;            -- número fijo para el bot: /ver 123
+ALTER TABLE jobs ADD COLUMN IF NOT EXISTS n BIGINT;            -- fixed number for the bot: /show 123
 ALTER TABLE jobs ADD COLUMN IF NOT EXISTS notes VARCHAR;
-ALTER TABLE jobs ADD COLUMN IF NOT EXISTS status_at TIMESTAMPTZ; -- último cambio de estado
-UPDATE jobs SET status = 'postulada' WHERE status = 'aplicada';  -- nombre anterior (fase 3)
+ALTER TABLE jobs ADD COLUMN IF NOT EXISTS status_at TIMESTAMPTZ; -- last status change
+UPDATE jobs SET status = 'postulada' WHERE status = 'aplicada';  -- earlier name
 """
 
 UPSERT = f"""
@@ -70,10 +70,10 @@ INSERT INTO jobs ({", ".join(COLUMNS)}, last_seen_at, sources)
 SELECT {", ".join(COLUMNS)}, ingested_at, [source] FROM batch
 ON CONFLICT (id_hash) DO UPDATE SET
     last_seen_at = excluded.ingested_at,
-    -- la misma fuente manda su ubicación más reciente (p. ej. si se mejoró cómo se lee)
+    -- the same source provides its latest location (e.g. if the way it is read improved)
     location = CASE WHEN excluded.source = jobs.source AND excluded.location <> '' THEN excluded.location
                     ELSE jobs.location END,
-    -- la empresa cambió de portal (HP, 2026-12: Workday -> Eightfold): manda el enlace nuevo
+    -- the company moved to another portal (HP, 2026-12: Workday -> Eightfold): the new link wins
     url = CASE WHEN jobs.source = 'workday' AND excluded.source = 'eightfold' THEN excluded.url ELSE jobs.url END,
     source_id = CASE WHEN jobs.source = 'workday' AND excluded.source = 'eightfold' THEN excluded.source_id ELSE jobs.source_id END,
     source = CASE WHEN jobs.source = 'workday' AND excluded.source = 'eightfold' THEN excluded.source ELSE jobs.source END,
@@ -92,8 +92,8 @@ ON CONFLICT (id_hash) DO UPDATE SET
 
 
 def connect(path: Path = DB_PATH, wait: float = 0) -> duckdb.DuckDBPyConnection:
-    """DuckDB admite un solo proceso escritor a la vez. Con `wait` > 0 reintenta hasta esos segundos si otro
-    proceso (la ingesta o el bot) tiene la base abierta."""
+    """DuckDB allows a single writer process at a time. With `wait` > 0 it retries for up to that many seconds if
+    another process (the ingest or the bot) has the database open."""
     path.parent.mkdir(parents=True, exist_ok=True)
     deadline = time.monotonic() + wait
     while True:
@@ -111,7 +111,7 @@ def connect(path: Path = DB_PATH, wait: float = 0) -> duckdb.DuckDBPyConnection:
 
 
 def number_new(conn) -> None:
-    """Da su número fijo a las ofertas que aún no lo tienen, por orden de llegada."""
+    """Gives a fixed number to the offers that still lack one, in order of arrival."""
     conn.execute("""
         UPDATE jobs SET n = t.n FROM (
             SELECT id_hash, nextval('job_number') AS n FROM (
@@ -120,7 +120,7 @@ def number_new(conn) -> None:
 
 
 def known_urls(path: Path = DB_PATH) -> frozenset:
-    """URLs guardadas con descripción; a las que no la tienen se les vuelve a pedir (abre y cierra la base enseguida para no bloquear al bot)."""
+    """URLs saved with a description; those without one are requested again (opens and closes the database right away so the bot is not blocked)."""
     if not path.exists():
         return frozenset()
     conn = connect(path, wait=60)
@@ -131,15 +131,15 @@ def known_urls(path: Path = DB_PATH) -> frozenset:
 
 
 def save(conn, jobs: list[Job], source: str, error: str | None = None) -> dict:
-    """Guarda un lote. Devuelve el resumen de la ingesta (también queda en ingest_runs)."""
+    """Saves a batch. Returns the ingest summary (also kept in ingest_runs)."""
     known_urls = dict(conn.execute("SELECT url, id_hash FROM jobs WHERE url IN (SELECT unnest(?))",
                                    [[j.url for j in jobs]]).fetchall()) if jobs else {}
     by_url: dict[str, str] = {}
     batch: dict[str, Job] = {}
     for job in jobs:
-        # Segunda llave: la misma URL canónica es la misma oferta aunque el texto haya cambiado (p. ej. el título)
+        # Second key: the same canonical URL is the same offer even if the text changed (e.g. the title)
         job.id_hash = known_urls.get(job.url) or by_url.setdefault(job.url, job.id_hash)
-        # dentro del lote, la versión completa gana a la incompleta
+        # within the batch, the complete version beats the incomplete one
         if job.id_hash not in batch or (job.complete and not batch[job.id_hash].complete):
             batch[job.id_hash] = job
     existing = set()
@@ -158,7 +158,7 @@ def save(conn, jobs: list[Job], source: str, error: str | None = None) -> dict:
 
 
 def _load_batch(conn, rows: list[dict]) -> None:
-    """Carga el lote en la tabla temporal `batch` con los mismos tipos que `jobs`."""
+    """Loads the batch into the temporary table `batch` with the same types as `jobs`."""
     conn.execute("CREATE OR REPLACE TEMP TABLE batch AS "
                  f"SELECT {', '.join(COLUMNS)} FROM jobs LIMIT 0")
     placeholders = ", ".join("?" * len(COLUMNS))

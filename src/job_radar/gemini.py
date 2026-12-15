@@ -1,5 +1,5 @@
-"""Cliente mínimo de la API de Gemini (Google) para redactar textos. La clave va en una cabecera, nunca en la URL
-(así no aparece en logs ni errores). Plan gratuito: Google puede usar lo enviado para mejorar sus productos."""
+"""Minimal client for the Gemini API (Google) to write texts. The key goes in a header, never in the URL
+(so it does not show in logs or errors). Free tier: Google may use what is sent to improve its products."""
 import requests
 
 from job_radar.config import env
@@ -14,7 +14,7 @@ class GeminiError(RuntimeError):
 def generate(prompt: str, temperature: float = 0.6) -> str:
     key = env("GEMINI_API_KEY")
     if not key:
-        raise GeminiError("Falta GEMINI_API_KEY en .env")
+        raise GeminiError("GEMINI_API_KEY is missing in .env")
     model = env("GEMINI_MODEL", "gemini-2.5-flash")
     try:
         r = requests.post(API.format(model=model), headers={"x-goog-api-key": key},
@@ -28,4 +28,4 @@ def generate(prompt: str, temperature: float = 0.6) -> str:
     try:
         return "".join(p.get("text", "") for p in data["candidates"][0]["content"]["parts"]).strip()
     except (KeyError, IndexError):
-        raise GeminiError("Gemini no devolvió texto (¿bloqueado por sus filtros?)") from None
+        raise GeminiError("Gemini returned no text (blocked by its filters?)") from None

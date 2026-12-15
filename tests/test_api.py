@@ -1,4 +1,4 @@
-"""Mini API para n8n: rutas sobre una base temporal y el servidor real con su token."""
+"""Small API for n8n: routes on a temporary database and the real server with its token."""
 import json
 import urllib.request
 
@@ -70,19 +70,19 @@ def test_empresa_todo_drops_role_filter(db, monkeypatch):
 
 
 def test_oferta_nueva_saves_and_detects_repeat(db):
-    url = "https://www.linkedin.com/jobs/view/123"            # LinkedIn: no se descarga la página
+    url = "https://www.linkedin.com/jobs/view/123"            # LinkedIn: the page is not downloaded
     code, saved = api.route("POST", "/oferta_nueva", {}, {"url": url, "texto": "QA Tester - Globex\nPlaywright y Python"})
-    assert code == 200 and saved["resultado"] == "Guardada" and saved["n"] == 2 and saved["title"] == "QA Tester"
-    assert api.route("POST", "/oferta_nueva", {}, {"url": url})[1]["resultado"] == "Ya la tenía guardada"
-    assert "error" in api.route("POST", "/oferta_nueva", {}, {"texto": "sin enlace"})[1]
+    assert code == 200 and saved["resultado"] == "Saved" and saved["n"] == 2 and saved["title"] == "QA Tester"
+    assert api.route("POST", "/oferta_nueva", {}, {"url": url})[1]["resultado"] == "I already had it"
+    assert "error" in api.route("POST", "/oferta_nueva", {}, {"texto": "no link"})[1]
 
 
 def test_buscar_min_score(db):
-    assert api.route("GET", "/buscar", {"q": ["qa"], "min": ["11"]}, {})[1] == []     # nada llega a 11
-    assert len(api.route("GET", "/buscar", {"q": ["qa"], "min": ["abc"]}, {})[1]) == 1  # min inválido: sin filtro
+    assert api.route("GET", "/buscar", {"q": ["qa"], "min": ["11"]}, {})[1] == []     # nothing reaches 11
+    assert len(api.route("GET", "/buscar", {"q": ["qa"], "min": ["abc"]}, {})[1]) == 1  # invalid min: no filter
 
 
-def test_listas_traen_el_texto_del_digest(db):
+def test_lists_carry_the_digest_text(db):
     from job_radar import digest
     found = api.route("GET", "/buscar", {"q": ["qa"]}, {})[1][0]
     assert 'QA Engineer</a>' in found["texto"] and "Acme" in found["texto"]

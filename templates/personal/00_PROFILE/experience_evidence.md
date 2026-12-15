@@ -1,9 +1,9 @@
-# Evidencia de experiencia
+# Experience evidence
 
-Una entrada por logro, con la prueba que lo respalda. Claude solo puede usar cifras que aparezcan aquí, en
-`profile.yaml` o en `../01_RESUMES/master_resume.md`.
+One entry per achievement, with the proof behind it. Claude can only use figures that appear here, in
+`profile.yaml` or in `../01_RESUMES/master_resume.md`.
 
-## [RELLENAR: logro — empresa (año)]
-- Qué hice: [RELLENAR]
-- Resultado: [RELLENAR]
-- Evidencia: [RELLENAR: correo, repositorio, captura…]
+## [FILL IN: achievement — company (year)]
+- What I did: [FILL IN]
+- Result: [FILL IN]
+- Evidence: [FILL IN: email, repository, screenshot…]

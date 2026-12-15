@@ -1,18 +1,17 @@
-# Qué entra en el digest (09:30 y 20:30 Madrid) y en /pendientes del bot.
-# Solo ofertas de las familias del radar (config/roles.yaml), nunca "other".
+# What goes into the digest (09:30 and 20:30 Madrid) and into the bot's /pending.
 
-max_items: 15          # ofertas por mensaje; el resto espera al siguiente digest o a /pendientes
-max_age_days: 3        # solo ofertas guardadas en los últimos N días (evita mandar todo el histórico el primer día)
-pending_days: 7        # ventana de /pendientes
-follow_up_days: 7      # /seguimiento: postuladas hace N días sin cambio de estado
-send_when_empty: true  # si no hay nada nuevo, avisa igual (así sabes que el digest corrió)
+max_items: 15          # offers per message; the rest waits for the next digest or /pending
+max_age_days: 3        # only offers saved in the last N days (avoids sending the whole history on day one)
+pending_days: 7        # window of /pending
+follow_up_days: 7      # /followup: applied N days ago with no status change
+send_when_empty: true  # if there is nothing new, say so anyway (so you know the digest ran)
 
-# Ubicaciones que no te sirven (palabra completa, sin importar mayúsculas)
+# Locations that do not work for you (whole word, case-insensitive)
 exclude_locations: [united states, usa, "remote, us", united kingdom, india, canada, poland, germany]
 
-# Títulos que no te sirven para aplicar (el radar sí los cuenta: miden la demanda del mercado)
+# Titles you would not apply to (the radar still counts them: they measure market demand)
 exclude_titles: [senior, sr, staff, principal, lead, head of, director, manager, vp]
 
-# Jornada: el visado de estudiante limita a 30 h/semana. Las ofertas "full_time" se muestran con ⚠️;
-# pon true para no verlas. Ojo: casi todas las ofertas tienen jornada "unknown" (las alertas no la dicen).
+# Schedule: "full_time" offers are shown with ⚠️; set true to hide them (useful if your work permit limits your hours).
+# Note: most offers have an "unknown" schedule (the alerts do not say it).
 hide_full_time: false

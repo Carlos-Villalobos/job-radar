@@ -1,18 +1,18 @@
-"""Validaciones de calidad con Great Expectations, sobre la tabla `jobs` y sobre las corridas de ingesta.
+"""Quality checks with Great Expectations, on the `jobs` table and on the ingest runs.
 
-- Unicidad: id_hash y URL canónica.
-- Campos obligatorios y valores permitidos (modalidad, jornada, fuente).
-- Fechas coherentes: publicada ≤ guardada ≤ vista por última vez.
-- Rangos: salario mínimo ≤ máximo, horas semanales razonables.
-- Volumen esperado: cada fuente debe haber leído al menos N ofertas en las últimas 24 h (una fuente caída se nota).
+- Uniqueness: id_hash and canonical URL.
+- Required fields and allowed values (work mode, schedule, source).
+- Consistent dates: posted ≤ saved ≤ last seen.
+- Ranges: minimum salary ≤ maximum, sensible weekly hours.
+- Expected volume: each source must have read at least N offers in the last 24 h (a dead source shows).
 
-Cada corrida queda en la tabla `validation_runs`; `python -m job_radar validate` termina con código 1 si algo falla.
+Each run is kept in the `validation_runs` table; `python -m job_radar validate` exits with code 1 if anything fails.
 """
 import os
 from datetime import datetime, timedelta, timezone
 
 os.environ.setdefault("GX_ANALYTICS_ENABLED", "false")
-os.environ.setdefault("TQDM_DISABLE", "1")  # sin barras de progreso en los logs del servidor
+os.environ.setdefault("TQDM_DISABLE", "1")  # no progress bars in the server logs
 
 import great_expectations as gx  # noqa: E402
 import pandas as pd  # noqa: E402
@@ -22,7 +22,7 @@ from job_radar.schema import SCHEDULES, WORK_MODES  # noqa: E402
 from job_radar.sources import ats, boards  # noqa: E402
 
 KNOWN_SOURCES = ["linkedin_email", "manual", *ats.READERS, *ats.SPECIAL, *boards.READERS]
-# Lectura mínima esperada por fuente en 24 h (con 5 ingestas al día, de 09:05 a 20:15). Ajustable si cambian las alertas.
+# Minimum expected reads per source in 24 h (5 ingests a day, 09:05 to 20:15). Adjust it if your alerts change.
 MIN_FETCHED_24H = {"linkedin_email": 1, "ats": 10}
 
 VALIDATION_SCHEMA = """
@@ -51,16 +51,16 @@ def _jobs_suite() -> gx.ExpectationSuite:
     suite.add_expectation(e.ExpectColumnValuesToBeInSet(column="source", value_set=KNOWN_SOURCES))
     suite.add_expectation(e.ExpectColumnValuesToMatchRegex(column="url", regex=r"^https://"))
     suite.add_expectation(e.ExpectColumnValueLengthsToBeBetween(column="id_hash", min_value=16, max_value=16))
-    # Fechas coherentes
+    # Consistent dates
     suite.add_expectation(e.ExpectColumnPairValuesAToBeGreaterThanB(
         column_A="ingested_at", column_B="posted_at", or_equal=True, ignore_row_if="either_value_is_missing"))
     suite.add_expectation(e.ExpectColumnPairValuesAToBeGreaterThanB(
         column_A="last_seen_at", column_B="ingested_at", or_equal=True, ignore_row_if="either_value_is_missing"))
-    # Rangos
+    # Ranges
     suite.add_expectation(e.ExpectColumnPairValuesAToBeGreaterThanB(
         column_A="salary_max", column_B="salary_min", or_equal=True, ignore_row_if="either_value_is_missing"))
     suite.add_expectation(e.ExpectColumnValuesToBeBetween(column="weekly_hours", min_value=1, max_value=60))
-    # Una oferta marcada como completa debe tener descripción
+    # An offer marked as complete must have a description
     suite.add_expectation(e.ExpectColumnValuesToNotBeNull(column="description_if_complete"))
     return suite
 
@@ -74,7 +74,7 @@ def _volume_suite() -> gx.ExpectationSuite:
 
 def _jobs_frame(conn) -> pd.DataFrame:
     df = conn.execute("SELECT * EXCLUDE (sources) FROM jobs").df()
-    # NULL donde una oferta completa no tiene descripción; texto en el resto (la columna solo existe para validar)
+    # NULL where a complete offer has no description; text elsewhere (the column only exists for validation)
     desc = df["description"].fillna("").str.strip()
     df["description_if_complete"] = desc.where(desc != "", None).where(df["complete"], "n/a")
     for col in ("posted_at", "ingested_at", "last_seen_at"):
@@ -100,7 +100,7 @@ def _run(context, name: str, frame: pd.DataFrame, suite: gx.ExpectationSuite):
 
 
 def validate(conn, now: datetime | None = None) -> list[dict]:
-    """Ejecuta las dos suites y guarda el resultado. Devuelve una fila por expectativa."""
+    """Runs both suites and saves the result. Returns one row per expectation."""
     now = now or datetime.now(timezone.utc)
     conn.execute(VALIDATION_SCHEMA)
     context = gx.get_context(mode="ephemeral")
@@ -108,7 +108,7 @@ def validate(conn, now: datetime | None = None) -> list[dict]:
     rows = []
     jobs = _jobs_frame(conn)
     suites = [("volume_24h", _volume_frame(conn, now), _volume_suite())]
-    if len(jobs):  # sin datos no hay nada que validar en la tabla (el volumen sí se revisa)
+    if len(jobs):  # no data, nothing to validate in the table (the volume is still checked)
         suites.insert(0, ("jobs", jobs, _jobs_suite()))
     for name, frame, suite in suites:
         result = _run(context, name, frame, suite)

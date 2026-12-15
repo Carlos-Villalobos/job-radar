@@ -21,7 +21,7 @@ def _failures(rows):
 
 def test_clean_data_passes(tmp_path):
     conn = store.connect(tmp_path / "jobs.duckdb")
-    store.save(conn, [_job(n) for n in range(12)], "ats")  # ≥ 10 leídas: volumen correcto
+    store.save(conn, [_job(n) for n in range(12)], "ats")  # ≥ 10 read: expected volume
     store.save(conn, [_job(99, source="linkedin_email", complete=False, description="")], "linkedin_email")
     rows = validate(conn, now=datetime.now(timezone.utc))
     assert _failures(rows) == set() and len(rows) > 15
@@ -30,7 +30,7 @@ def test_clean_data_passes(tmp_path):
 def test_bad_data_is_detected(tmp_path):
     conn = store.connect(tmp_path / "jobs.duckdb")
     store.save(conn, [_job(1), _job(2)], "ats")
-    # Corrompemos a propósito lo que el código normal nunca dejaría pasar
+    # Corrupted on purpose: normal code would never let this through
     conn.execute("UPDATE jobs SET url = 'https://example.com/jobs/1' WHERE source_id = '2'")
     conn.execute("UPDATE jobs SET posted_at = ingested_at + INTERVAL 3 DAY WHERE source_id = '1'")
     conn.execute("UPDATE jobs SET salary_min = 50000, salary_max = 30000, weekly_hours = 90 WHERE source_id = '2'")
@@ -45,8 +45,8 @@ def test_bad_data_is_detected(tmp_path):
 
 def test_volume_check_flags_a_silent_source(tmp_path):
     conn = store.connect(tmp_path / "jobs.duckdb")
-    store.save(conn, [_job(n) for n in range(12)], "ats")    # el ATS leyó 12 ≥ 10
-    store.save(conn, [], "linkedin_email", error="IMAP caído")  # el correo no leyó nada
+    store.save(conn, [_job(n) for n in range(12)], "ats")    # the ATS read 12 ≥ 10
+    store.save(conn, [], "linkedin_email", error="IMAP down")  # the email source read nothing
     rows = validate(conn, now=datetime.now(timezone.utc))
     volume = [r for r in rows if r["suite"] == "volume_24h"][0]
     assert not volume["success"] and "linkedin_email: 0 < 1" in volume["detail"]

@@ -1,5 +1,5 @@
-# job-radar en Docker: la misma imagen sirve para el bot (+ API para n8n) y para las tareas programadas (cron).
-# Los datos (data/), tu configuración (config/) y .env se montan desde fuera: actualizar = reconstruir la imagen.
+# job-radar in Docker: the same image runs the bot (+ API for n8n) and the scheduled tasks (cron).
+# The data (data/), your settings (config/) and .env are mounted from outside: updating = rebuilding the image.
 FROM python:3.12-slim
 
 ARG TZ=Europe/Madrid
@@ -12,7 +12,7 @@ WORKDIR /app
 COPY pyproject.toml README.md ./
 COPY src ./src
 RUN pip install --no-cache-dir -e . \
-    && playwright install --with-deps chromium     # /formulario abre la web de la empresa en un Chromium sin ventana
+    && playwright install --with-deps chromium     # /form opens the company's website in a headless Chromium
 COPY config ./config
 COPY deploy/docker/crontab /etc/cron.d/job-radar
 RUN chmod 0644 /etc/cron.d/job-radar

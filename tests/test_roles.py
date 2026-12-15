@@ -1,4 +1,4 @@
-"""Pruebas de asignación de rol. Los títulos salen de ofertas REALES de tu base de datos."""
+"""Role assignment tests. The titles come from REAL offers."""
 import pytest
 
 from job_radar.roles import OTHER, assign_role, load_roles
@@ -18,13 +18,13 @@ def test_order_is_kept():
 
 
 @pytest.mark.parametrize("title, expected", [
-    # QA gana aunque el título mencione datos o IA (primera familia del YAML)
+    # QA wins even if the title mentions data or AI (first family in the YAML)
     ("SDET / QA Engineer (+AI evaluation)", "qa_sdet"),
     ("QA Tester especializado/a en testing de migración de datos", "qa_sdet"),
     ("Prácticas - QA", "qa_sdet"),
     ("Software Quality Assurance Engineer", "qa_sdet"),
-    ("Senior Data Engineer - Platform", "other"),                  # datos ya no es familia (2026-12)
-    ("Data Engineer PySpark / Databricks – 100% Teletrabajo", "other"),            # "PySpark" no es la palabra "python"
+    ("Senior Data Engineer - Platform", "other"),                  # data is not a family
+    ("Data Engineer PySpark / Databricks – 100% Teletrabajo", "other"),            # "PySpark" is not the word "python"
     ("Python Developer Junior", "python_backend"),
     ("Desarrollador Python", "python_backend"),
     ("Backend Developer (Node.js)", "python_backend"),
@@ -43,19 +43,19 @@ def test_order_is_kept():
     ("Senior Growth Data Analyst", "other"),
     ("Ingeniero/a Devops", "software_dev"),
     ("Graduate Software Engineer", "software_dev"),
-    ("AI Developer / Software Engineer", "ai_engineering"),   # IA va antes que software
+    ("AI Developer / Software Engineer", "ai_engineering"),   # AI goes before software
 ])
 def test_real_titles(title, expected):
     assert role(title) == expected
 
 
 @pytest.mark.parametrize("title", [
-    "Graduate Programme 2027: Information Security Engineer (Appsec)",   # "security engineer" excluido
+    "Graduate Programme 2027: Information Security Engineer (Appsec)",   # "security engineer" excluded
     "Treasury Analyst",
-    "AI Search Innovation Lead",            # excluido en ai_engineering y no encaja en otra
-    "Supplier Quality Engineer",            # calidad industrial, no de software
-    "Product Assurance Engineer",           # "assurance" sola no es QA
-    "Accounting Automation Engineer",       # automatización contable, no QA
+    "AI Search Innovation Lead",            # excluded in ai_engineering and fits no other
+    "Supplier Quality Engineer",            # industrial quality, not software
+    "Product Assurance Engineer",           # "assurance" alone is not QA
+    "Accounting Automation Engineer",       # accounting automation, not QA
     "Marketing Automation Specialist",
     "",
 ])
@@ -65,23 +65,23 @@ def test_other(title):
 
 def test_case_and_whole_word():
     assert role("qa automation engineer") == "qa_sdet"
-    assert role("Aqua Engineer") == OTHER   # "qa" dentro de "Aqua" no cuenta
+    assert role("Aqua Engineer") == OTHER   # "qa" inside "Aqua" does not count
 
 
-# ---- TODO: tus casos (al menos 5) ----
+# ---- more cases ----
 
 
 def test_data_titles_stay_out_of_python_but_ml_with_data_is_ai():
     roles = load_roles()
     for title in ("Data Engineer | Databricks & Python", "Ingeniero de datos Python"):
         assert assign_role(title, roles) == OTHER, title
-    assert assign_role("Data & Machine Learning Engineer", roles) == "ai_engineering"   # ML pide datos: cuenta
+    assert assign_role("Data & Machine Learning Engineer", roles) == "ai_engineering"   # ML asks for data: it counts
     assert assign_role("Python Developer", roles) == "python_backend"
     assert assign_role("Machine Learning Engineer", roles) == "ai_engineering"
 
 
 def test_focus_comes_from_roles_yaml(tmp_path, monkeypatch):
-    """Quitar una familia de roles.yaml quita también su filtro de títulos y sus búsquedas en portales."""
+    """Removing a family from roles.yaml also removes its title filter and its board searches."""
     import yaml
     from job_radar import roles
     from job_radar.sources import ats

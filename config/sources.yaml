@@ -1,14 +1,15 @@
-# Portales de empleo de empresas (APIs públicas o sitemaps; siempre respetando robots.txt).
-# `id` según el `ats`, visible en la URL de su página de empleo:
+# Careers portals of companies (public APIs or sitemaps; robots.txt is always respected).
+# `id` depends on the `ats` and shows in the URL of the careers page:
 #   greenhouse  job-boards.greenhouse.io/<id>      lever     jobs.lever.co/<id>      ashby  jobs.ashbyhq.com/<id>
 #   recruitee   <id>.recruitee.com                 pinpoint  <id>.pinpointhq.com
-#   workday     URL del sitio, ej. https://bbva.wd3.myworkdayjobs.com/BBVA (se filtra por `countries`)
-#   eightfold   raíz del sitio, ej. https://apply.hp.com; `domain` = dominio de la empresa (hp.com)
-#   sitemap     raíz del sitio o URL del sitemap; `pattern` = trozo de la URL de cada vacante (por defecto /job/);
-#               `filter_location: false` si la empresa solo publica en España y la URL no dice la ciudad
-#   rss         URL del RSS de su categoría de empleo; `location` = lugar de sus ofertas; `until` = texto donde acaba la oferta
-# Empresas: SOLO la lista de partida. La primera vez se copia a config/empresas.yaml (fuera de git) y desde
-# entonces se gestionan en el bot: /empresas (ver y borrar) y /empresa Nombre URL (añadir). Editar aquí ya no cambia nada.
+#   workday     site URL, e.g. https://bbva.wd3.myworkdayjobs.com/BBVA (filtered by `countries`)
+#   eightfold   site root, e.g. https://apply.hp.com; `domain` = the company's domain (hp.com)
+#   amazon      ISO-3 country code for amazon.jobs, e.g. ESP
+#   sitemap     site root or sitemap URL; `pattern` = piece of each job's URL (/job/ by default);
+#               `filter_location: false` if the company only hires in Spain and the URL does not say the city
+#   rss         RSS URL of its jobs category; `location` = place of its offers; `until` = text where the offer ends
+# Companies: ONLY the starting list. The first time it is copied to config/empresas.yaml (not in git) and from then on
+# they are managed in the bot: /companies (list and delete) and /company Name URL (add). Editing them here does nothing.
 companies:
   - {name: Fever, ats: greenhouse, id: feverup}
   - {name: Ebury, ats: greenhouse, id: ebury}
@@ -18,14 +19,14 @@ companies:
   - {name: Camunda, ats: ashby, id: camunda}
   - {name: Holded, ats: recruitee, id: holded}
   - {name: Bending Spoons, ats: pinpoint, id: bendingspoons}
-  - {name: HP, ats: eightfold, id: "https://apply.hp.com", domain: hp.com}   # portal nuevo de HP
-  - {name: HP, ats: workday, id: "https://hp.wd5.myworkdayjobs.com/ExternalCareerSite"}   # se mantiene por si hay diferencias; las repetidas se juntan
+  - {name: HP, ats: eightfold, id: "https://apply.hp.com", domain: hp.com}   # HP's new portal
+  - {name: HP, ats: workday, id: "https://hp.wd5.myworkdayjobs.com/ExternalCareerSite"}   # kept in case they differ; duplicates are merged
   - {name: Microsoft, ats: eightfold, id: "https://apply.careers.microsoft.com", domain: microsoft.com}
-  - {name: Amazon, ats: amazon, id: ESP}   # amazon.jobs: su búsqueda JSON (country = código ISO-3)
+  - {name: Amazon, ats: amazon, id: ESP}   # amazon.jobs: its JSON search
   - {name: BBVA, ats: workday, id: "https://bbva.wd3.myworkdayjobs.com/BBVA"}
   - {name: Santander, ats: workday, id: "https://santander.wd3.myworkdayjobs.com/SantanderCareers"}
   - {name: Salesforce, ats: workday, id: "https://salesforce.wd12.myworkdayjobs.com/External_Career_Site"}
-  - {name: Novartis, ats: workday, id: "https://novartis.wd3.myworkdayjobs.com/Novartis_Careers"}   # hub tecnológico en Barcelona
+  - {name: Novartis, ats: workday, id: "https://novartis.wd3.myworkdayjobs.com/Novartis_Careers"}   # tech hub in Barcelona
   - {name: Thales, ats: workday, id: "https://thales.wd3.myworkdayjobs.com/Careers"}
   - {name: Accenture, ats: workday, id: "https://accenture.wd103.myworkdayjobs.com/AccentureCareers"}
   - {name: GFT, ats: sitemap, id: "https://jobs.gft.com"}
@@ -35,28 +36,28 @@ companies:
   - {name: Indra / Minsait, ats: sitemap, id: "https://careers.indragroup.com"}
   - {name: Sopra Steria, ats: sitemap, id: "https://careers.soprasteria.com/vacanciessitemap.xml"}
   - {name: MTP, ats: sitemap, id: "https://mtp.global/es_talento_sitemap.xml", pattern: "/es/talento/", filter_location: false}
-  - {name: EY, ats: sitemap, id: "https://careers.ey.com"}   # SuccessFactors: ~8.800 vacantes en el mundo
-  - {name: Manfred, ats: manfred, id: "https://www.getmanfred.com/sitemap-offers.xml"}   # portal; la empresa sale de cada oferta
+  - {name: EY, ats: sitemap, id: "https://careers.ey.com"}   # SuccessFactors: ~8,800 jobs worldwide
+  - {name: Manfred, ats: manfred, id: "https://www.getmanfred.com/sitemap-offers.xml"}   # portal; the company comes from each offer
 
-# Tus cambios a `filters` y `boards` van en config/sources.local.yaml (fuera de git), con las mismas claves:
+# Your changes to `filters` and `boards` go in config/sources.local.yaml (not in git), with the same keys:
 #   boards:
-#     enabled: [remotive, jobicy, getonboard, remoteok]   # también: usal (Universidad de Salamanca), ecyl (Castilla y León)
-# Cada clave que pongas allí sustituye a la de aquí.
+#     enabled: [remotive, jobicy, getonboard, remoteok]   # also: usal (University of Salamanca), ecyl (Castilla y León)
+# Each key you put there replaces the one here.
 
-# Qué se guarda. Las empresas grandes publican cientos de vacantes en todo el mundo: solo entran las de estos
-# lugares (o remotas) y con títulos de las familias de config/roles.yaml. Aquí solo va DÓNDE se busca.
-# Se guardan TODOS los niveles: el radar mide la demanda del mercado; el digest filtrará después por tus criterios.
+# What gets saved. Big companies publish hundreds of jobs worldwide: only those in these places (or remote) and with
+# titles from the families in config/roles.yaml are kept. This is only WHERE to search; the language of the search words
+# is chosen with /language. EVERY level is saved: the radar measures market demand and the digest filters later.
 filters:
-  countries: [spain, españa]   # Workday: filtro de país de su propia página
+  countries: [spain, españa]   # Workday: country filter of its own page
   locations: [spain, españa, espana, madrid, barcelona, valencia, sevilla, malaga, bilbao, salamanca, valladolid,
               europe, emea, eu, remote, remoto, anywhere, worldwide]
-  # title_include: sale de config/roles.yaml (los include de cada familia + keep_titles)
+  # title_include: comes from config/roles.yaml (the include of each family + keep_titles)
 
-# Portales de empleo (APIs o feeds públicos). Mismos filtros de título que las empresas; solo ofertas de 14 días.
+# Job boards (public APIs or feeds). Same title filters as the companies; only offers from the last 14 days.
 boards:
-  enabled: [remotive, jobicy, getonboard, remoteok]   # también: usal (Universidad de Salamanca), ecyl (Castilla y León)
-  remote_from: [worldwide, anywhere, europe, emea, spain, españa, eu, cet]   # remotas abiertas a tu ubicación
+  enabled: [remotive, jobicy, getonboard, remoteok]   # also: usal (University of Salamanca), ecyl (Castilla y León)
+  remote_from: [worldwide, anywhere, europe, emea, spain, españa, eu, cet]   # remote offers open to your location
   jobicy_geo: spain
-  ecyl_provinces: [Salamanca, Valladolid]          # si activas ecyl: provincias de Castilla y León
-  # queries: salen de config/roles.yaml (las queries de cada familia)
+  ecyl_provinces: [Salamanca, Valladolid]          # if you enable ecyl: provinces of Castilla y León
+  # queries: come from config/roles.yaml (the queries of each family)
 

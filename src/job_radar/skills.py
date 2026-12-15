@@ -1,13 +1,13 @@
-"""Extracción de skills por diccionario (config/skills.yaml).
+"""Dictionary-based skill extraction (config/skills.yaml).
 
-Reglas:
-  1. Palabra completa con límites propios: no hay letra ni número justo antes ni justo después del alias.
-     (\\b no sirve para "c#", "c++" o "node.js").
-  2. Sin distinguir mayúsculas en los aliases; las `regex` pueden pedir distinguirlas (case_sensitive).
-  3. Una skill cuenta UNA vez por texto, aunque aparezca muchas veces.
-  4. `exclude`: si el texto contiene un término excluido, ese término no debe hacer que la skill cuente
-     (ej. "NoSQL" no es "SQL"), pero si la skill aparece también por separado, sí cuenta.
-  5. El nombre de la empresa que publica no cuenta: en las ofertas de GitLab, "GitLab" es la empresa, no la skill.
+Rules:
+  1. Whole word with its own boundaries: no letter or digit right before or right after the alias.
+     (\\b does not work for "c#", "c++" or "node.js").
+  2. Aliases are case-insensitive; the `regex` ones can ask for case sensitivity (case_sensitive).
+  3. A skill counts ONCE per text, even if it appears many times.
+  4. `exclude`: an excluded term must not make the skill count (e.g. "NoSQL" is not "SQL"), but if the skill
+     also appears on its own, it does count.
+  5. The name of the hiring company does not count: in GitLab's offers, "GitLab" is the company, not the skill.
 """
 import re
 from dataclasses import dataclass
@@ -25,23 +25,23 @@ SKILLS_FILE = ROOT / "config" / "skills.yaml"
 class Skill:
     name: str
     category: str
-    patterns: tuple[re.Pattern, ...]   # aliases + regex ya compilados
+    patterns: tuple[re.Pattern, ...]   # aliases + regex, already compiled
     excludes: tuple[re.Pattern, ...]
 
 
-# Separadores intercambiables dentro de un alias: "ci/cd" = "CI-CD" = "CI CD"; "apache spark" = "Apache  Spark"
+# Interchangeable separators inside an alias: "ci/cd" = "CI-CD" = "CI CD"; "apache spark" = "Apache  Spark"
 SEPARATORS = re.compile(r"[\s/-]+")
 LEFT, RIGHT = r"(?<![a-z0-9])", r"(?![a-z0-9])"
 
 
 def alias_pattern(alias: str) -> re.Pattern:
-    """Alias ("c#", "node.js", "apache spark") -> regex de palabra completa, sin distinguir mayúsculas."""
+    """Alias ("c#", "node.js", "apache spark") -> whole-word, case-insensitive regex."""
     parts = [re.escape(part) for part in SEPARATORS.split(alias.strip())]
     return re.compile(LEFT + r"[\s/-]+".join(parts) + RIGHT, re.IGNORECASE)
 
 
 def load_skills(path: Path = SKILLS_FILE) -> list[Skill]:
-    """Lee el YAML y devuelve las skills con sus patrones compilados."""
+    """Reads the YAML and returns the skills with their patterns compiled."""
     data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     skills = []
     for name, spec in data.items():
@@ -49,15 +49,15 @@ def load_skills(path: Path = SKILLS_FILE) -> list[Skill]:
         patterns = [alias_pattern(a) for a in spec.get("aliases", [])]
         patterns += [re.compile(rx, flags) for rx in spec.get("regex", [])]
         if not patterns:
-            raise ValueError(f"skills.yaml: '{name}' no tiene aliases ni regex")
+            raise ValueError(f"skills.yaml: '{name}' has no aliases or regex")
         excludes = [alias_pattern(term) for term in spec.get("exclude", [])]
         skills.append(Skill(str(name), spec["category"], tuple(patterns), tuple(excludes)))
     return skills
 
 
 def extract_skills(text: str, skills: list[Skill] | None = None, company: str | None = None) -> set[str]:
-    """Nombres de las skills que aparecen en `text` (una vez cada una).
-    Con `company`, se borra antes su nombre del texto para que la empresa no cuente como skill."""
+    """Names of the skills that appear in `text` (once each).
+    With `company`, its name is removed from the text first so the company does not count as a skill."""
     if skills is None:
         skills = load_skills()
     if not text:
@@ -68,7 +68,7 @@ def extract_skills(text: str, skills: list[Skill] | None = None, company: str | 
     found = set()
     for skill in skills:
         clean = text
-        for exclude in skill.excludes:          # solo para ESTA skill: "no sql" no cuenta como "sql"
+        for exclude in skill.excludes:          # only for THIS skill: "no sql" does not count as "sql"
             clean = exclude.sub(" ", clean)
         if any(pattern.search(clean) for pattern in skill.patterns):
             found.add(skill.name)

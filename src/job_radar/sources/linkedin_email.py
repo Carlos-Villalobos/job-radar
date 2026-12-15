@@ -1,8 +1,8 @@
-"""Alertas de empleo de LinkedIn leídas por IMAP en modo SOLO LECTURA (no marca, mueve ni borra correos).
+"""LinkedIn job alerts read over IMAP in READ-ONLY mode (it never marks, moves or deletes emails).
 
-LinkedIn prohíbe el scraping: esta es la única vía para sus ofertas. Cada correo trae, en texto plano, bloques
-"título / empresa / ubicación / [adornos] / View job: <url>" separados por guiones. Solo hay título, empresa y
-ubicación: las ofertas quedan con complete=False hasta que otra fuente aporte la descripción.
+LinkedIn forbids scraping: this is the only way to its offers. Each email carries, in plain text, blocks of
+"title / company / location / [decorations] / View job: <url>" separated by dashes. There is only title, company and
+location: the offers stay complete=False until another source provides the description.
 """
 import email
 import html
@@ -43,7 +43,7 @@ def _strip_tags(text: str) -> str:
 
 
 def parse_message(msg: Message) -> list[Job]:
-    """Ofertas de un correo de alerta. Ignora correos que no son alertas (no tienen enlaces /jobs/view/)."""
+    """Offers in an alert email. Ignores emails that are not alerts (they have no /jobs/view/ links)."""
     try:
         posted = parsedate_to_datetime(msg.get("Date")) if msg.get("Date") else None
     except (TypeError, ValueError):
@@ -54,7 +54,7 @@ def parse_message(msg: Message) -> list[Job]:
         if not link:
             continue
         lines = [_strip_tags(line) for line in block[:link.start()].splitlines()]
-        # las 3 últimas líneas útiles antes de "View job" (antes puede haber encabezados del correo)
+        # the last 3 useful lines before "View job" (there may be email headers above)
         info = [line for line in lines if line and not NOISE.search(line) and "http" not in line][-3:]
         if len(info) < 2:
             continue
@@ -68,10 +68,10 @@ def parse_message(msg: Message) -> list[Job]:
 
 
 def fetch(days: int = 3) -> list[Job]:
-    """Lee las alertas de los últimos `days` días. Requiere IMAP_USER e IMAP_PASSWORD (contraseña de aplicación)."""
+    """Reads the alerts of the last `days` days. Needs IMAP_USER and IMAP_PASSWORD (app password)."""
     user, password = env("IMAP_USER"), env("IMAP_PASSWORD")
     if not user or not password:
-        raise RuntimeError("Faltan IMAP_USER / IMAP_PASSWORD en .env")
+        raise RuntimeError("IMAP_USER / IMAP_PASSWORD are missing in .env")
     since = (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%d-%b-%Y")
     jobs: list[Job] = []
     with imaplib.IMAP4_SSL(env("IMAP_HOST", "imap.gmail.com")) as box:
@@ -79,6 +79,6 @@ def fetch(days: int = 3) -> list[Job]:
         box.select(env("IMAP_FOLDER", "INBOX"), readonly=True)
         _, data = box.search(None, f'(FROM "{SENDER}" SINCE {since})')
         for num in data[0].split():
-            _, msg_data = box.fetch(num, "(BODY.PEEK[])")  # PEEK: no marca como leído
+            _, msg_data = box.fetch(num, "(BODY.PEEK[])")  # PEEK: does not mark as read
             jobs.extend(parse_message(email.message_from_bytes(msg_data[0][1])))
     return jobs

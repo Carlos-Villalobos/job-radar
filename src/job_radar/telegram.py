@@ -1,6 +1,6 @@
-"""Transporte de Telegram (Bot API por HTTPS). Solo envía y recibe: la lógica vive en digest.py y bot.py.
+"""Telegram transport (Bot API over HTTPS). It only sends and receives: the logic lives in digest.py and bot.py.
 
-El token va dentro de la URL de la API, así que nunca se imprime: los errores solo dicen el método y el código.
+The token is part of the API URL, so it is never printed: errors only show the method and the code.
 """
 from pathlib import Path
 
@@ -16,13 +16,13 @@ class TelegramError(RuntimeError):
 class Telegram:
     def __init__(self, token: str | None, thread_id: str | None = None):
         if not token:
-            raise TelegramError("Falta TELEGRAM_BOT_TOKEN en .env")
+            raise TelegramError("TELEGRAM_BOT_TOKEN is missing in .env")
         self._token = token
-        self.thread_id = thread_id   # tema de un grupo con temas: todo lo que envía va ahí
+        self.thread_id = thread_id   # topic of a group with topics: everything it sends goes there
         self._session = requests.Session()
 
     def reset(self) -> None:
-        """Conexión nueva con Telegram: tras varios cortes seguidos la anterior puede quedar inservible."""
+        """New connection to Telegram: after several failures in a row the old one may be unusable."""
         self._session.close()
         self._session = requests.Session()
 
@@ -35,7 +35,7 @@ class Telegram:
                                           timeout=http_timeout)
             data = response.json()
         except (requests.RequestException, ValueError) as e:
-            raise TelegramError(f"{method}: {type(e).__name__}") from None   # sin la URL (lleva el token)
+            raise TelegramError(f"{method}: {type(e).__name__}") from None   # without the URL (it carries the token)
         if not data.get("ok"):
             raise TelegramError(f"{method}: {data.get('error_code')} {data.get('description')}")
         return data["result"]
@@ -77,13 +77,13 @@ class Telegram:
             result = response.json()
         except (requests.RequestException, ValueError, OSError) as e:
             raise TelegramError(f"sendPhoto: {type(e).__name__}") from None
-        if not result.get("ok"):   # capturas muy altas: Telegram las rechaza como foto, van como documento
+        if not result.get("ok"):   # very tall screenshots: Telegram rejects them as a photo, so they go as a document
             with open(path, "rb") as f:
                 return self.send_document(chat_id, Path(path).name, f.read(), caption)
         return result["result"]
 
     def download(self, file_id: str) -> bytes:
-        """Archivo que te mandaron al bot (p. ej. tu CV). Máx. 20 MB por la Bot API."""
+        """File sent to the bot (e.g. your CV). 20 MB at most through the Bot API."""
         path = self.call("getFile", {"file_id": file_id})["file_path"]
         try:
             r = self._session.get(f"https://api.telegram.org/file/bot{self._token}/{path}", timeout=60)
@@ -96,14 +96,14 @@ class Telegram:
         self.call("answerCallbackQuery", {"callback_query_id": callback_id, "text": text})
 
     def get_updates(self, offset: int | None = None, timeout: int = 30) -> list[dict]:
-        """Long polling: Telegram mantiene la petición abierta hasta `timeout` s si no hay nada nuevo."""
+        """Long polling: Telegram keeps the request open up to `timeout` s if there is nothing new."""
         params = {"timeout": timeout, "allowed_updates": ["message", "callback_query"]}
         if offset is not None:
             params["offset"] = offset
         return self.call("getUpdates", params, http_timeout=timeout + 10)
 
     def set_commands(self, commands: list[tuple[str, str]], chat_id=None) -> None:
-        # Un menú viejo de un ámbito más concreto (chats privados, tu chat) tapa al general: se borran
+        # An old menu of a narrower scope (private chats, your chat) hides the general one: those are deleted
         scopes = [{"type": "all_private_chats"}] + ([{"type": "chat", "chat_id": chat_id}] if chat_id else [])
         for scope in scopes:
             self.call("deleteMyCommands", {"scope": scope})

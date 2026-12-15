@@ -1,4 +1,4 @@
-"""Lógica del bot con un cliente falso: sin red ni token."""
+"""Bot logic with a fake client: no network, no token."""
 from functools import partial
 
 import pytest
@@ -51,7 +51,7 @@ def test_help_and_unknown(tmp_path):
     connect, client = setup(tmp_path)
     bot.handle_update(text("/start"), client, CHAT, connect)
     bot.handle_update(text("/hola"), client, CHAT, connect)
-    assert "/pendientes" in client.sent[0]["text"] and "/ayuda" in client.sent[1]["text"]
+    assert "/pending" in client.sent[0]["text"] and "/help" in client.sent[1]["text"]
 
 
 def test_radar_command(tmp_path):
@@ -59,14 +59,14 @@ def test_radar_command(tmp_path):
     bot.handle_update(text("/radar qa_sdet"), client, CHAT, connect)
     bot.handle_update(text("/radar nada"), client, CHAT, connect)
     assert "QA / SDET" in client.sent[0]["text"] and "python" in client.sent[0]["text"]
-    assert "No existe" in client.sent[1]["text"]
+    assert "There is no family" in client.sent[1]["text"]
 
 
 def test_buttons_change_status_and_undo(tmp_path):
     connect, client = setup(tmp_path)
-    bot.handle_update(text("/hoy"), client, CHAT, connect)
+    bot.handle_update(text("/today"), client, CHAT, connect)
     keyboard = client.sent[0]["keyboard"]
-    data = keyboard[0][0]["callback_data"]                       # ✅ de la oferta 1
+    data = keyboard[0][0]["callback_data"]                       # ✅ of offer 1
     id_hash = data.split(":")[2]
 
     def press(data, keyboard):
@@ -80,9 +80,9 @@ def test_buttons_change_status_and_undo(tmp_path):
     assert conn.execute("SELECT status FROM jobs WHERE id_hash = ?", [id_hash]).fetchone()[0] == "postulada"
     conn.close()
     after = client.edits[-1]
-    assert after[0][0]["text"] == "✅ #1 postulada · deshacer" and "Postulada: #1 QA Engineer" in client.answers[-1]
+    assert after[0][0]["text"] == "✅ #1 applied · undo" and "Applied: #1 QA Engineer" in client.answers[-1]
 
-    press(after[0][0]["callback_data"], after)                   # deshacer
+    press(after[0][0]["callback_data"], after)                   # undo
     conn = connect()
     assert conn.execute("SELECT status FROM jobs WHERE id_hash = ?", [id_hash]).fetchone()[0] == "nueva"
     conn.close()
@@ -94,7 +94,7 @@ def test_invalid_button(tmp_path):
     bot.handle_update({"update_id": 3, "callback_query": {"id": "cb", "data": "st:borrar:abc",
                                                            "message": {"message_id": 1, "chat": {"id": CHAT}}}},
                       client, CHAT, connect)
-    assert client.answers == ["Botón no válido"]
+    assert client.answers == ["Invalid button"]
 
 
 class PagingClient(FakeClient):
@@ -106,17 +106,17 @@ class PagingClient(FakeClient):
         self.edited_texts.append((text, keyboard))
 
 
-def test_todas_empty_then_lists_sent(tmp_path):
+def test_all_empty_then_lists_sent(tmp_path):
     connect, client = setup(tmp_path)
-    bot.handle_update(text("/todas"), client, CHAT, connect)
-    assert "Aún no te he enviado" in client.sent[0]["text"]
-    bot.handle_update(text("/hoy"), client, CHAT, connect)
-    bot.handle_update(text("/todas"), client, CHAT, connect)
-    assert "Todas las enviadas" in client.sent[-1]["text"] and "QA Engineer" in client.sent[-1]["text"]
+    bot.handle_update(text("/all"), client, CHAT, connect)
+    assert "I have not sent you" in client.sent[0]["text"]
+    bot.handle_update(text("/today"), client, CHAT, connect)
+    bot.handle_update(text("/all"), client, CHAT, connect)
+    assert "All sent offers" in client.sent[-1]["text"] and "QA Engineer" in client.sent[-1]["text"]
     assert "🆕" in client.sent[-1]["text"]
 
 
-def test_todas_pages_and_keeps_status(tmp_path):
+def test_all_pages_and_keeps_status(tmp_path):
     path = tmp_path / "jobs.duckdb"
     conn = store.connect(path)
     jobs = [build_job(title=f"QA Engineer {i}", company="Acme", location="Madrid", description="Python",
@@ -127,19 +127,19 @@ def test_todas_pages_and_keeps_status(tmp_path):
     cfg = {**digest.load_config(), "max_items": 25, "exclude_titles": []}
     digest.send_daily(conn, FakeClient(), CHAT, cfg=cfg)
     first = conn.execute("SELECT id_hash FROM digest_items ORDER BY id_hash LIMIT 1").fetchone()[0]
-    tracker.set_status(conn, first, "descartada")                 # sigue saliendo en /todas, marcada
+    tracker.set_status(conn, first, "descartada")                 # still listed in /all, marked
     conn.close()
     connect, client = partial(store.connect, path), PagingClient()
 
-    bot.handle_update(text("/todas"), client, CHAT, connect)
+    bot.handle_update(text("/all"), client, CHAT, connect)
     page1 = client.sent[-1]
-    assert "página 1/3" in page1["text"] and page1["keyboard"][-1] == [
-        {"text": "Siguiente ▶️", "callback_data": "pg:todas:2"}]
+    assert "page 1/3" in page1["text"] and page1["keyboard"][-1] == [
+        {"text": "Next ▶️", "callback_data": "pg:todas:2"}]
     bot.handle_update({"update_id": 9, "callback_query": {"id": "cb", "data": "pg:todas:3", "message": {
         "message_id": 5, "chat": {"id": CHAT}}}}, client, CHAT, connect)
     text3, keyboard3 = client.edited_texts[-1]
-    assert "página 3/3" in text3 and text3.count("<b>#") == 5     # 5 ofertas en la última página
-    assert keyboard3[-1] == [{"text": "◀️ Anterior", "callback_data": "pg:todas:2"}]
+    assert "page 3/3" in text3 and text3.count("<b>#") == 5     # 5 offers on the last page
+    assert keyboard3[-1] == [{"text": "◀️ Previous", "callback_data": "pg:todas:2"}]
     all_text = "".join(digest.render_sent(connect(), p)[0] for p in (1, 2, 3))
     assert all_text.count("❌") == 1 and all_text.count("🆕") == 24
 
@@ -149,23 +149,23 @@ def test_manual_offer_from_link_and_text(tmp_path):
     msg = "QA Automation Engineer @ Startup X\nhttps://startupx.com/careers/qa-123\n" + "Playwright y Python. " * 15
     bot.handle_update(text(msg), client, CHAT, connect)
     reply = client.sent[-1]
-    assert "Guardada" in reply["text"] and "Startup X" in reply["text"] and "qa_sdet" in reply["text"]
+    assert "Saved" in reply["text"] and "Startup X" in reply["text"] and "qa_sdet" in reply["text"]
     conn = connect()
     row = conn.execute("SELECT title, company, source, complete FROM jobs WHERE url = ?",
                        ["https://startupx.com/careers/qa-123"]).fetchone()
-    in_todas = conn.execute("SELECT count(*) FROM digest_items").fetchone()[0]
+    in_all = conn.execute("SELECT count(*) FROM digest_items").fetchone()[0]
     conn.close()
-    assert row == ("QA Automation Engineer", "Startup X", "manual", True) and in_todas == 1
-    bot.handle_update(text(msg), client, CHAT, connect)                    # la misma otra vez
-    assert "Ya la tenía" in client.sent[-1]["text"]
+    assert row == ("QA Automation Engineer", "Startup X", "manual", True) and in_all == 1
+    bot.handle_update(text(msg), client, CHAT, connect)                    # the same one again
+    assert "I already had it" in client.sent[-1]["text"]
 
 
 def test_manual_linkedin_link_is_not_fetched(tmp_path, monkeypatch):
     from job_radar.sources import manual
-    monkeypatch.setattr(manual, "_fetch", lambda url: (_ for _ in ()).throw(AssertionError("no debe leer LinkedIn")))
+    monkeypatch.setattr(manual, "_fetch", lambda url: (_ for _ in ()).throw(AssertionError("must not read LinkedIn")))
     job = manual.parse("https://www.linkedin.com/jobs/view/4479513255/")
-    assert job.title == "Oferta de linkedin.com 4479513255" and not job.complete
-    assert manual.parse("sin enlace") is None
+    assert job.title == "Offer from linkedin.com 4479513255" and not job.complete
+    assert manual.parse("no link") is None
 
 
 def test_old_aplicada_button_still_works(tmp_path):
@@ -175,38 +175,38 @@ def test_old_aplicada_button_still_works(tmp_path):
     conn.close()
     bot.handle_update({"update_id": 5, "callback_query": {"id": "cb", "data": f"st:aplicada:{id_hash}", "message": {
         "message_id": 1, "chat": {"id": CHAT}, "reply_markup": {"inline_keyboard": []}}}}, client, CHAT, connect)
-    assert "Postulada" in client.answers[-1]
+    assert "Applied" in client.answers[-1]
 
 
 def test_tracker_commands(tmp_path):
     connect, client = setup(tmp_path)
-    bot.handle_update(text("/postule 1 enviado por la web"), client, CHAT, connect)
-    assert "#1 → <b>postulada</b>" in client.sent[-1]["text"] and "enviado por la web" in client.sent[-1]["text"]
-    bot.handle_update(text("/nota #1 me escribió Ana de RRHH"), client, CHAT, connect)
-    bot.handle_update(text("/ver 1"), client, CHAT, connect)
+    bot.handle_update(text("/apply 1 enviado por la web"), client, CHAT, connect)
+    assert "#1 → <b>applied</b>" in client.sent[-1]["text"] and "enviado por la web" in client.sent[-1]["text"]
+    bot.handle_update(text("/note #1 me escribió Ana de RRHH"), client, CHAT, connect)
+    bot.handle_update(text("/show 1"), client, CHAT, connect)
     detail = client.sent[-1]["text"]
-    assert "postulada" in detail and "[postulada] enviado por la web" in detail and "Ana de RRHH" in detail
-    assert "python" in detail                                    # skills de la oferta
-    bot.handle_update(text("/estado"), client, CHAT, connect)
-    assert "✅ postulada: 1" in client.sent[-1]["text"]
+    assert "applied" in detail and "[applied] enviado por la web" in detail and "Ana de RRHH" in detail
+    assert "python" in detail                                    # skills of the offer
+    bot.handle_update(text("/status"), client, CHAT, connect)
+    assert "✅ applied: 1" in client.sent[-1]["text"]
     bot.handle_update(text("/tracker"), client, CHAT, connect)
     filename, data = client.documents[-1]
     assert filename.endswith(".csv") and b"QA Engineer" in data and data.startswith(b"\xef\xbb\xbf")
-    bot.handle_update(text("/entrevista 999"), client, CHAT, connect)
-    assert "No existe la oferta #999" in client.sent[-1]["text"]
-    bot.handle_update(text("/descartar"), client, CHAT, connect)
-    assert "Falta el número" in client.sent[-1]["text"]
+    bot.handle_update(text("/interview 999"), client, CHAT, connect)
+    assert "There is no offer #999" in client.sent[-1]["text"]
+    bot.handle_update(text("/discard"), client, CHAT, connect)
+    assert "number is missing" in client.sent[-1]["text"]
 
 
 def test_follow_ups(tmp_path):
     from datetime import datetime, timedelta, timezone
     connect, client = setup(tmp_path)
-    bot.handle_update(text("/seguimiento"), client, CHAT, connect)
-    assert "Nada pendiente" in client.sent[-1]["text"]
+    bot.handle_update(text("/followup"), client, CHAT, connect)
+    assert "Nothing pending" in client.sent[-1]["text"]
     conn = connect()
     conn.execute("UPDATE jobs SET status = 'postulada', status_at = ?", [datetime.now(timezone.utc) - timedelta(days=9)])
     conn.close()
-    bot.handle_update(text("/seguimiento"), client, CHAT, connect)
+    bot.handle_update(text("/followup"), client, CHAT, connect)
     assert "#1" in client.sent[-1]["text"] and "QA Engineer" in client.sent[-1]["text"]
 
 
@@ -219,18 +219,18 @@ def test_manual_text_completes_existing_offer(tmp_path):
     conn.close()
     bot.handle_update(text("https://www.linkedin.com/jobs/view/123456789/\n" + "SQL, Python y Tableau. " * 12),
                       client, CHAT, connect)
-    assert "Completada con tu descripción" in client.sent[-1]["text"]
+    assert "Completed with your description" in client.sent[-1]["text"]
     conn = connect()
     assert conn.execute("SELECT complete FROM jobs WHERE url LIKE '%123456789'").fetchone()[0] is True
     conn.close()
 
 
-def test_buscar_starts_background_ingest(tmp_path, monkeypatch):
+def test_update_starts_background_ingest(tmp_path, monkeypatch):
     calls = []
     monkeypatch.setattr(bot.subprocess, "Popen", lambda cmd, **kw: calls.append(cmd))
     connect, client = setup(tmp_path)
-    bot.handle_update(text("/actualizar"), client, CHAT, connect)   # /buscar sigue valiendo (alias)
-    assert calls and calls[0][-3:] == ["ingest", "--notify", "--alerts"] and "Buscando" in client.sent[-1]["text"]
+    bot.handle_update(text("/actualizar"), client, CHAT, connect)   # the Spanish /actualizar is an alias
+    assert calls and calls[0][-3:] == ["ingest", "--notify", "--alerts"] and "Looking for offers" in client.sent[-1]["text"]
 
 
 def test_search_by_name_and_similar(tmp_path):
@@ -243,23 +243,23 @@ def test_search_by_name_and_similar(tmp_path):
     store.save(conn, jobs, "linkedin_email")
     n_qa = conn.execute("SELECT n FROM jobs WHERE title = 'QA Automation Engineer'").fetchone()[0]
     conn.close()
-    bot.handle_update(text("qa automatizacion"), client, CHAT, connect)           # texto libre, sin acentos
+    bot.handle_update(text("qa automatizacion"), client, CHAT, connect)           # free text, no accents
     found = client.sent[-1]["text"]
     assert "Automatización de pruebas QA" in found and "QA Automation Engineer" in found and "Sales" not in found
-    assert found.index("Automatización de pruebas") < found.index("QA Automation Engineer")   # 2 palabras antes que 1
-    bot.handle_update(text("/vacante deloitte"), client, CHAT, connect)
+    assert found.index("Automatización de pruebas") < found.index("QA Automation Engineer")   # 2 words before 1
+    bot.handle_update(text("/search deloitte"), client, CHAT, connect)
     assert "Data Engineer" in client.sent[-1]["text"] and "QA Automation Engineer" in client.sent[-1]["text"]
-    bot.handle_update(text("/vacante cobol mainframe"), client, CHAT, connect)
-    assert "No encontré" in client.sent[-1]["text"]
-    bot.handle_update(text(f"/parecidas {n_qa}"), client, CHAT, connect)
+    bot.handle_update(text("/search cobol mainframe"), client, CHAT, connect)
+    assert "I found no jobs" in client.sent[-1]["text"]
+    bot.handle_update(text(f"/similar {n_qa}"), client, CHAT, connect)
     similar = client.sent[-1]["text"]
-    assert "Parecidas a" in similar and "QA Engineer" in similar and "Data Engineer" not in similar
+    assert "Similar to" in similar and "QA Engineer" in similar and "Data Engineer" not in similar
 
 
-def test_postuladas_with_skills(tmp_path, profile):
+def test_applied_with_skills(tmp_path, profile):
     connect, client = setup(tmp_path)
-    bot.handle_update(text("/postuladas"), client, CHAT, connect)
-    assert "Aún no has marcado" in client.sent[-1]["text"]
+    bot.handle_update(text("/applied"), client, CHAT, connect)
+    assert "You have not marked" in client.sent[-1]["text"]
     conn = connect()
     store.save(conn, [build_job(title="Python Developer", company="Beta", location="Madrid",
                                 description="We use Python, Spark and SQL every day. " * 8, source="greenhouse",
@@ -269,14 +269,14 @@ def test_postuladas_with_skills(tmp_path, profile):
     radar.refresh(conn)
     conn.close()
     for n in (1, 2, 3):
-        bot.handle_update(text(f"/postule {n}"), client, CHAT, connect)
-    bot.handle_update(text("/entrevista 2"), client, CHAT, connect)
-    bot.handle_update(text("/postuladas"), client, CHAT, connect)
+        bot.handle_update(text(f"/apply {n}"), client, CHAT, connect)
+    bot.handle_update(text("/interview 2"), client, CHAT, connect)
+    bot.handle_update(text("/applied"), client, CHAT, connect)
     out = client.sent[-1]["text"]
-    assert "Tus postulaciones</b> · 3" in out and "🗣 entrevista: 1" in out
-    assert "✅ python, sql ❌ spark" in out                       # skills de la oferta frente a tu perfil
-    assert "Más pedidas:" in out and "❌ spark 1/2" in out and "Te faltan y se repiten: spark" in out
-    assert "Sin descripción" in out                              # la alerta de correo no tiene skills
+    assert "Your applications</b> · 3" in out and "🗣 interview: 1" in out
+    assert "✅ python, sql ❌ spark" in out                       # skills of the offer against your profile
+    assert "Most requested:" in out and "❌ spark 1/2" in out and "Missing and frequent: spark" in out
+    assert "No description" in out                              # the email alert has no skills
     assert len(client.sent[-1]["keyboard"]) == 3
 
 
@@ -297,7 +297,7 @@ def test_run_renews_connection_after_three_failures(monkeypatch, capsys):
             if self.calls <= 3:
                 raise TelegramError("getUpdates: ConnectionError")
             if self.calls == 4:
-                return [{"update_id": 1, "message": {"chat": {"id": CHAT}, "text": "/ayuda"}}]
+                return [{"update_id": 1, "message": {"chat": {"id": CHAT}, "text": "/help"}}]
             raise KeyboardInterrupt
     monkeypatch.setattr(bot.time, "sleep", lambda s: None)
     client = Flaky()
@@ -306,25 +306,25 @@ def test_run_renews_connection_after_three_failures(monkeypatch, capsys):
     except KeyboardInterrupt:
         pass
     out = capsys.readouterr().out
-    assert client.resets == 1 and "Conexión con Telegram renovada" in out and "✓ /ayuda atendido" in out
+    assert client.resets == 1 and "Telegram connection renewed" in out and "✓ /help handled" in out
 
 
 def test_free_text_number_shows_offer(monkeypatch):
     calls = []
-    monkeypatch.setattr(bot, "_ver", lambda conn, client, chat_id, arg, command: calls.append(arg))
+    monkeypatch.setattr(bot, "_show", lambda conn, client, chat_id, arg, command: calls.append(arg))
     for text in ("970", "#970"):
-        bot._vacante(None, None, 1, text, "/vacante")
+        bot._search(None, None, 1, text, "/search")
     assert calls == ["970", "#970"]
 
 
 def test_group_topic_only_answers_its_thread(tmp_path):
     connect, client = setup(tmp_path)
     client.thread_id = "8"
-    other = text("/ayuda")
-    other["message"]["message_thread_id"] = 6           # tema de otro bot
+    other = text("/help")
+    other["message"]["message_thread_id"] = 6           # topic of another bot
     bot.handle_update(other, client, CHAT, connect)
     assert client.sent == []
-    ours = text("/ayuda")
+    ours = text("/help")
     ours["message"]["message_thread_id"] = 8
     bot.handle_update(ours, client, CHAT, connect)
     assert len(client.sent) == 1
@@ -354,7 +354,7 @@ def test_free_text_goes_to_n8n_and_falls_back(tmp_path, monkeypatch):
     def down(*a, **k):
         raise bot.requests.ConnectionError()
     monkeypatch.setattr(bot.requests, "post", down)
-    bot.handle_update(text("QA Engineer"), client, CHAT, connect)   # n8n caído: búsqueda por nombre de siempre
+    bot.handle_update(text("QA Engineer"), client, CHAT, connect)   # n8n down: the usual search by name
     assert "QA Engineer" in client.sent[-1]["text"]
 
 
@@ -377,16 +377,16 @@ def test_portal_link_goes_to_n8n_but_plain_link_is_saved(tmp_path, monkeypatch):
                       client, CHAT, connect)
     assert asked and client.sent[-1]["text"] == "Añadida"
     bot.handle_update(text("https://careers.acme.com/job/Madrid-QA/1"), client, CHAT, connect)
-    assert len(asked) == 1 and "Guardada" in client.sent[-1]["text"]
+    assert len(asked) == 1 and "Saved" in client.sent[-1]["text"]
 
 
 def test_status_list_changes_each_line_without_n8n(tmp_path, monkeypatch):
     connect, client = setup(tmp_path)
     monkeypatch.setenv("N8N_CHAT_URL", "http://n8n.test/webhook/job")
-    monkeypatch.setattr(bot.requests, "post", lambda *a, **k: pytest.fail("no debe ir a n8n"))
+    monkeypatch.setattr(bot.requests, "post", lambda *a, **k: pytest.fail("must not go to n8n"))
     bot.handle_update(text("1 aplicada\n#99 descartada"), client, CHAT, connect)
     reply = client.sent[-1]["text"]
-    assert "#1 → postulada" in reply and "#99: no existe" in reply
+    assert "#1 → applied" in reply and "#99: does not exist" in reply
     conn = connect()
     assert conn.execute("SELECT status FROM jobs WHERE n = 1").fetchone()[0] == "postulada"
     conn.close()
@@ -406,7 +406,7 @@ def test_number_with_other_words_is_not_a_status_list(tmp_path, monkeypatch):
     assert asked == ["5 ofertas"]
 
 
-def test_respuesta_del_agente_deja_pasar_el_html_del_digest():
+def test_agent_answer_keeps_the_digest_html():
     from job_radar import bot
     texto = '🟢 <b>8</b> #3 <b><a href="https://x/1">Data &amp; AI Intern</a></b>\n🏢 HP'
     assert bot._markdown_to_html(texto) == texto
@@ -415,10 +415,10 @@ def test_respuesta_del_agente_deja_pasar_el_html_del_digest():
 
 def test_bare_command_word_skips_agent(tmp_path, monkeypatch):
     monkeypatch.setenv("N8N_CHAT_URL", "http://n8n.invalid/webhook")
-    monkeypatch.setattr(bot, "_ask_n8n", lambda *a: pytest.fail("«pendientes» no debe ir al agente"))
+    monkeypatch.setattr(bot, "_ask_n8n", lambda *a: pytest.fail("“pending” must not go to the agent"))
     connect, client = setup(tmp_path)
-    bot.handle_update(text("Pendientes"), client, CHAT, connect)
-    assert client.sent and "pendientes" in client.sent[-1]["text"].lower()
+    bot.handle_update(text("Pending"), client, CHAT, connect)
+    assert client.sent and "pending" in client.sent[-1]["text"].lower()
 
 
 def test_search_pages(tmp_path):
@@ -429,15 +429,15 @@ def test_search_pages(tmp_path):
                       for i in range(14)], "t")
     conn.close()
     connect, client = partial(store.connect, path), PagingClient()
-    bot.handle_update(text("/vacante qa engineer"), client, CHAT, connect)
+    bot.handle_update(text("/search qa engineer"), client, CHAT, connect)
     first = client.sent[-1]
-    assert "14 vacantes" in first["text"] and "página 1/2" in first["text"]
-    assert first["keyboard"][-1] == [{"text": "Siguiente ▶️", "callback_data": "pg:vac:2:qa engineer"}]
+    assert "14 jobs" in first["text"] and "page 1/2" in first["text"]
+    assert first["keyboard"][-1] == [{"text": "Next ▶️", "callback_data": "pg:vac:2:qa engineer"}]
     bot.handle_update({"update_id": 9, "callback_query": {"id": "cb", "data": "pg:vac:2:qa engineer", "message": {
         "message_id": 5, "chat": {"id": CHAT}}}}, client, CHAT, connect)
     text2, keyboard2 = client.edited_texts[-1]
-    assert "página 2/2" in text2 and text2.count("<a href") == 4
-    assert keyboard2[-1] == [{"text": "◀️ Anterior", "callback_data": "pg:vac:1:qa engineer"}]
+    assert "page 2/2" in text2 and text2.count("<a href") == 4
+    assert keyboard2[-1] == [{"text": "◀️ Previous", "callback_data": "pg:vac:1:qa engineer"}]
 
 
 def _press(data):
@@ -451,34 +451,34 @@ def test_companies_list_add_and_delete_from_bot(tmp_path, monkeypatch):
     client = PagingClient()
     monkeypatch.setattr(ats, "detect", lambda url: {"ats": "lever", "id": "acme"})
     monkeypatch.setattr(ats, "READERS", {"lever": lambda slug: []})
-    bot.handle_update(text("/empresa Acme https://jobs.lever.co/acme"), client, CHAT, connect)
-    assert "Añadida Acme" in client.sent[-1]["text"]
-    bot.handle_update(text("/empresas"), client, CHAT, connect)
+    bot.handle_update(text("/company Acme https://jobs.lever.co/acme"), client, CHAT, connect)
+    assert "Added Acme" in client.sent[-1]["text"]
+    bot.handle_update(text("/companies"), client, CHAT, connect)
     listing = client.sent[-1]
-    assert "· Acme · lever · 1" in listing["text"]                      # 1 vacante guardada de Acme
+    assert "· Acme · lever · 1" in listing["text"]                      # 1 saved job from Acme
     buttons = [b["callback_data"] for row in listing["keyboard"] for b in row]
-    assert "em:d:lever:Acme" in buttons and len(ats.companies()) > 20   # las de sources.yaml + la nueva
-    bot.handle_update(_press("em:d:lever:Acme"), client, CHAT, connect)   # primero pregunta
-    assert "¿Borro" in client.edited_texts[-1][0] and any(c["name"] == "Acme" for c in ats.companies())
+    assert "em:d:lever:Acme" in buttons and len(ats.companies()) > 20   # those in sources.yaml + the new one
+    bot.handle_update(_press("em:d:lever:Acme"), client, CHAT, connect)   # it asks first
+    assert "Delete <b>" in client.edited_texts[-1][0] and any(c["name"] == "Acme" for c in ats.companies())
     bot.handle_update(_press("em:y:lever:Acme"), client, CHAT, connect)
-    assert not any(c["name"] == "Acme" for c in ats.companies()) and client.answers[-1] == "🗑 Borrada Acme"
+    assert not any(c["name"] == "Acme" for c in ats.companies()) and client.answers[-1] == "🗑 Deleted Acme"
     assert ats.remove_company("Fever") and all(c["name"] != "Fever" for c in ats.load_config()["companies"])
 
 
 def test_families_edit_from_bot(tmp_path, profile):
     from job_radar import roles, scoring
     connect, client = setup(tmp_path)
-    bot.handle_update(text("/familia qa_sdet titulos + playwright engineer"), client, CHAT, connect)
+    bot.handle_update(text("/family qa_sdet titles + playwright engineer"), client, CHAT, connect)
     assert "playwright engineer" in roles.title_terms()
     assert roles.assign_role("Playwright Engineer") == "qa_sdet"
-    bot.handle_update(text("/familia rpa titulos + pega"), client, CHAT, connect)    # crea la familia
-    bot.handle_update(text("/familia rpa objetivo"), client, CHAT, connect)
+    bot.handle_update(text("/family rpa titles + pega"), client, CHAT, connect)    # creates the family
+    bot.handle_update(text("/family rpa target"), client, CHAT, connect)
     assert "rpa" in scoring.load_profile()["target_roles"] and roles.assign_role("Pega Specialist") == "rpa"
-    bot.handle_update(text("/familia rpa borrar"), client, CHAT, connect)
+    bot.handle_update(text("/family rpa delete"), client, CHAT, connect)
     assert "rpa" not in scoring.load_profile()["target_roles"]
-    bot.handle_update(text("/familia nada titulos - x"), client, CHAT, connect)
+    bot.handle_update(text("/family nada titles - x"), client, CHAT, connect)
     assert "⚠️" in client.sent[-1]["text"]
-    bot.handle_update(text("/familias"), client, CHAT, connect)
+    bot.handle_update(text("/families"), client, CHAT, connect)
     assert "⭐ <b>qa_sdet</b>" in client.sent[-1]["text"]
 
 
@@ -500,14 +500,14 @@ def test_search_summary_counts_the_new_ones_for_me(tmp_path, profile, monkeypatc
     connect, client = setup(tmp_path)
     conn = connect()
     before = _job_ids(conn)
-    assert search_summary(conn, before) == "🔎 Búsqueda terminada: 0 ofertas nuevas."
+    assert search_summary(conn, before) == "🔎 Search finished: 0 new offers."
     store.save(conn, [build_job(title=t, company="Amazon", location="Madrid", description="Python, Selenium y pytest",
                                 source="amazon", source_id=str(i), url=f"https://example.com/n{i}", complete=True)
                       for i, t in enumerate(["QA Automation Engineer", "Account Representative Intern"])], "amazon")
-    assert search_summary(conn, before) == ("🔎 Búsqueda terminada: 2 ofertas nuevas, 1 para ti. "
-                                            "/pendientes para verlas.")
-    monkeypatch.setattr(digest, "pending", lambda conn: 1 / 0)                  # sin el dato, el aviso sale igual
-    assert search_summary(conn, before) == "🔎 Búsqueda terminada: 2 ofertas nuevas."
+    assert search_summary(conn, before) == ("🔎 Search finished: 2 new offers, 1 for you. "
+                                            "/pending to see them.")
+    monkeypatch.setattr(digest, "pending", lambda conn: 1 / 0)                  # without the figure, the notice still goes out
+    assert search_summary(conn, before) == "🔎 Search finished: 2 new offers."
     conn.close()
 
 
@@ -516,5 +516,31 @@ def test_digest_footer_is_one_line(tmp_path):
     conn = connect()
     assert digest.tracker_footer(conn) == ""
     conn.execute("UPDATE jobs SET status = 'postulada', status_at = now() - INTERVAL 30 DAY")
-    assert digest.tracker_footer(conn) == "📌 ✅ postulada: 1"
+    assert digest.tracker_footer(conn) == "📌 ✅ applied: 1"
     conn.close()
+
+
+def test_original_spanish_commands_still_work(tmp_path, profile):
+    connect, client = setup(tmp_path)
+    for old, expected in {"/pendientes": "Pending", "pendientes": "Pending", "/postule 1": "applied", "/estado": "✅ applied: 1",
+                          "1 descartada": "→ discarded", "1 applied": "→ applied", "/vacante qa": "1 job</b>",
+                          "/familia qa_sdet titulos + pruebas e2e": "pruebas e2e", "/familia qa_sdet adyacente": "adjacent"}.items():
+        bot.handle_update(text(old), client, CHAT, connect)
+        assert expected in client.sent[-1]["text"], old
+    assert all(command in {*bot.COMMAND_HANDLERS, *bot.STATUS_COMMANDS, "/help", "/update", "/form"} for command in bot.ALIASES.values())
+
+
+def test_search_language_is_chosen_from_the_bot(tmp_path):
+    from job_radar import roles
+    connect, client = setup(tmp_path)
+    bot.handle_update(text("/language"), client, CHAT, connect)
+    assert "English + Spanish" in client.sent[-1]["text"]
+    bot.handle_update(text("/language en"), client, CHAT, connect)
+    assert {"test engineer", "qa"} <= set(roles.title_terms()) and "pruebas" not in roles.title_terms()
+    assert "prácticas informática" not in roles.board_queries()
+    bot.handle_update(text("/idioma es"), client, CHAT, connect)
+    assert {"pruebas", "qa"} <= set(roles.title_terms()) and "test engineer" not in roles.title_terms()
+    bot.handle_update(text("/language fr"), client, CHAT, connect)
+    assert "Usage" in client.sent[-1]["text"] and roles.search_languages() == ["es"]
+    bot.handle_update(text("/language both"), client, CHAT, connect)
+    assert {"pruebas", "test engineer"} <= set(roles.title_terms())

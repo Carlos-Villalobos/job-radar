@@ -1,8 +1,8 @@
-"""Portales de empleo con API o feed público: remotos (Remotive, Jobicy, GetOnBoard, RemoteOK) y de Castilla y
-León (bolsa de empleo y prácticas de la USAL, ofertas del ECYL por datos abiertos).
+"""Job boards with a public API or feed: remote ones (Remotive, Jobicy, GetOnBoard, RemoteOK) and those of Castilla y
+León, Spain (USAL's jobs and internships board, ECYL offers as open data).
 
-Cada portal se lee una vez por ingesta (5 al día): ninguno lo prohíbe y Remotive pide expresamente no abusar.
-Se aplican los mismos filtros de título que a las empresas (config/sources.yaml) y solo ofertas recientes.
+Each board is read once per ingest (5 a day): none forbids it and Remotive explicitly asks not to overdo it.
+The same title filters as for companies apply (config/sources.yaml), and only recent offers are kept.
 """
 import html
 import re
@@ -20,7 +20,7 @@ from job_radar.schema import Job
 from job_radar.sources.ats import UA, _has_word, _rfc822, _title_ok, _ts, html_to_text, load_config
 
 TIMEOUT = 30
-MAX_AGE_DAYS = 14   # los portales devuelven ofertas viejas: solo las de las últimas 2 semanas
+MAX_AGE_DAYS = 14   # the boards return old offers: only those of the last 2 weeks
 
 
 def _recent(posted: datetime | None) -> bool:
@@ -32,7 +32,7 @@ def _recent(posted: datetime | None) -> bool:
 
 
 def _remote_ok(location: str, settings: dict) -> bool:
-    """¿La oferta remota acepta candidatos desde donde vives? (`remote_from` en sources.yaml)."""
+    """Does the remote offer accept candidates from where you live? (`remote_from` in sources.yaml)."""
     return not location or any(_has_word(location, w) for w in settings.get("remote_from", []))
 
 
@@ -42,7 +42,7 @@ def _get(url: str, **kwargs) -> requests.Response:
     return r
 
 
-# ---------------------------------------------------------------- un lector por portal → dicts homogéneos
+# ---------------------------------------------------------------- one reader per board → uniform dicts
 
 def remotive(settings: dict) -> list[dict]:
     return [{"id": j["id"], "title": j.get("title", ""), "company": j.get("company_name", ""), "url": j.get("url", ""),
@@ -63,7 +63,7 @@ def jobicy(settings: dict) -> list[dict]:
 
 
 def getonboard(settings: dict) -> list[dict]:
-    """Tech en LatAm y España. Solo 100 % remoto o en alguno de tus países. Una búsqueda por término."""
+    """Tech in LatAm and Spain. Only 100 % remote or in one of your countries. One search per term."""
     countries = {c.lower() for c in settings.get("countries", [])}
     jobs, seen = [], set()
     for query in settings.get("queries", []):
@@ -88,7 +88,7 @@ def getonboard(settings: dict) -> list[dict]:
 
 
 def remoteok(settings: dict) -> list[dict]:
-    data = _get("https://remoteok.com/api").json()[1:]      # el primer elemento es el aviso legal
+    data = _get("https://remoteok.com/api").json()[1:]      # the first element is the legal notice
     return [{"id": j["id"], "title": j.get("position", ""), "company": j.get("company", ""), "url": j.get("url", ""),
              "location": j.get("location") or "Remote", "mode": "remote",
              "posted": _ts(int(j.get("epoch") or 0) * 1000), "text": html_to_text(j.get("description", "")),
@@ -96,9 +96,9 @@ def remoteok(settings: dict) -> list[dict]:
             for j in data if _remote_ok(j.get("location", ""), settings)]
 
 
-# empleo.usal.es no envía el certificado intermedio (GEANT TLS RSA 1): se añade al almacén de certifi solo para él
+# empleo.usal.es does not send the intermediate certificate (GEANT TLS RSA 1): added to certifi's store only for it
 USAL_FEEDS = {"empleo": "https://empleo.usal.es/trabajo/sipoerss", "practicas": "https://empleo.usal.es/practicas/sipcprss"}
-USAL_PAGE = {"empleo": "trabajo/oferta", "practicas": "practicas/convocatorias-practicas"}  # el RSS de prácticas trae el link roto
+USAL_PAGE = {"empleo": "trabajo/oferta", "practicas": "practicas/convocatorias-practicas"}  # the internships RSS has a broken link
 USAL_ID = re.compile(r"[?&]id=(\d+)")
 
 
@@ -111,7 +111,7 @@ def _usal_ca_bundle() -> str:
 
 
 def usal(settings: dict) -> list[dict]:
-    """Bolsa de empleo y prácticas del servicio de empleo de la USAL (SIPPE). Se postula en e-SIPPE."""
+    """Jobs and internships board of USAL's employment service (SIPPE). You apply on e-SIPPE."""
     jobs = []
     for kind, url in USAL_FEEDS.items():
         for item in ET.fromstring(_get(url, verify=_usal_ca_bundle()).content).iter("item"):
@@ -126,8 +126,8 @@ def usal(settings: dict) -> list[dict]:
     return jobs
 
 
-# Dataset de ofertas del ECYL en datos abiertos de la Junta (se actualiza a diario). Si cambian las columnas,
-# la fuente falla con un error claro en vez de inventar datos.
+# ECYL offers dataset in the Junta's open data (updated daily). If the columns change, the source fails with a
+# clear error instead of making data up.
 ECYL_API = "https://analisis.datosabiertos.jcyl.es/api/explore/v2.1/catalog/datasets/ofertas-de-empleo/records"
 ECYL_FIELDS = {"title": "titulo", "province": "provincia", "town": "localidad_asset0", "date": "fecha_publicacion",
                "description": "descripcion", "id": "identificador", "url": "enlace_al_contenido"}
@@ -142,7 +142,7 @@ def ecyl(settings: dict) -> list[dict]:
             rows = _get(ECYL_API, params={"where": f'{f["province"]}="{province}" and {f["date"]} >= date\'{since}\'',
                                           "limit": 100, "offset": offset}).json().get("results", [])
             if rows and not set(f.values()) <= set(rows[0]):
-                raise ValueError("cambió el formato del dataset del ECYL: revisar ECYL_FIELDS")
+                raise ValueError("the ECYL dataset format changed: check ECYL_FIELDS")
             for row in rows:
                 town = row[f["town"]] or row[f["province"]]
                 jobs.append({"id": row[f["id"]], "title": str(row[f["title"]] or "").capitalize(), "company": "",
@@ -161,13 +161,13 @@ COMMITMENT = {"full_time": "full_time", "full-time": "full_time", "fulltime": "f
 
 
 def fetch(config: dict | None = None) -> tuple[list[Job], dict[str, str]]:
-    """Devuelve (ofertas, errores por portal). Un portal caído no frena a los demás."""
+    """Returns (offers, errors per board). A board that is down does not stop the others."""
     config = config or load_config()
     settings, filters = config.get("boards") or {}, config.get("filters", {})
     jobs, errors = [], {}
     for name in settings.get("enabled", []):
         if name not in READERS:
-            errors[name] = f"portal no soportado (usa {', '.join(READERS)})"
+            errors[name] = f"unsupported board (use {', '.join(READERS)})"
             continue
         try:
             raw = READERS[name]({**settings, "countries": filters.get("countries", [])})

@@ -1,4 +1,4 @@
-"""Puntuación frente a un perfil de ejemplo (conftest.PROFILE): cada regla con su caso."""
+"""Score against a sample profile (conftest.PROFILE): each rule with its case."""
 from conftest import PROFILE
 from job_radar import digest, radar, scoring, store
 from job_radar.normalize import build_job
@@ -21,8 +21,8 @@ def test_qa_with_matching_skills_is_high():
 
 
 def test_email_alert_without_description():
-    assert score(job())[0] == 6                                    # tu área: pasa el umbral
-    assert score(job(title="Data Engineer"), role="data_engineering")[0] == 4   # cercana sin datos: no pasa
+    assert score(job())[0] == 6                                    # your area: over the threshold
+    assert score(job(title="Data Engineer"), role="data_engineering")[0] == 4   # adjacent with no data: does not pass
 
 
 def test_adjacent_needs_skills_to_pass():
@@ -46,7 +46,7 @@ def test_seniority_and_internships():
 
 def test_location_caps():
     assert score(job(location="Barcelona", work_mode="hybrid"))[0] == 2
-    assert score(job(location="Barcelona"))[0] == 4                   # ciudad ajena, modalidad sin confirmar
+    assert score(job(location="Barcelona"))[0] == 4                   # someone else's city, work mode not confirmed
     assert score(job("QA Engineer | Teletrabajo", location="Barcelona"))[0] == 6
     assert score(job(location="United States (Remote)", work_mode="remote"))[0] == 2
     assert score(job(location="Europe", work_mode="remote"))[0] == 6
@@ -57,12 +57,12 @@ def test_language_and_salary_caps():
     assert score(job(description="Fluent in French is required. " * 10))[0] == 3
     low = job(description="x" * 300, salary=(9000, 9000, "EUR", "year"))
     points, notes = score(low, skills={"python", "selenium"})
-    assert points == 4 and any("Salario bajo" in n for n in notes)
+    assert points == 4 and any("Salary below" in n for n in notes)
 
 
 def test_full_time_is_flagged_not_hidden():
     points, notes = score(job(schedule="full_time"))
-    assert points == 6 and any("excede tus 30 h" in n for n in notes)
+    assert points == 6 and any("over your 30 h" in n for n in notes)
 
 
 def test_red_flags():
@@ -85,14 +85,14 @@ def test_digest_only_sends_offers_above_threshold(tmp_path, profile):
     conn = make_db(tmp_path)
     result = digest.send_daily(conn, None, None, dry_run=True)
     assert result["sent"] == 1 and "QA Automation Engineer" in result["message"]
-    assert "🟢 <b>9</b>" in result["message"] and "con nota ≥ 5" in result["message"]
+    assert "🟢 <b>9</b>" in result["message"] and "with score ≥ 5" in result["message"]
     assert "🟢 <b>9</b> #" in result["message"]
 
 
 def test_without_profile_digest_works_as_before(tmp_path):
     conn = make_db(tmp_path)
     result = digest.send_daily(conn, None, None, dry_run=True)
-    assert result["sent"] == 2 and "/10</b>" not in result["message"]             # familias del radar, sin "Senior"
+    assert result["sent"] == 2 and "/10</b>" not in result["message"]             # radar families, without "Senior"
 
 
 def test_alerts_only_very_good_and_once(tmp_path, profile):
@@ -105,8 +105,8 @@ def test_alerts_only_very_good_and_once(tmp_path, profile):
     conn = make_db(tmp_path)
     radar.refresh(conn)
     client = Client()
-    assert digest.send_alerts(conn, client, 42) == 1 and "muy buena" in client.sent[0]
-    assert digest.send_alerts(conn, client, 42) == 0                          # no repite
+    assert digest.send_alerts(conn, client, 42) == 1 and "very good" in client.sent[0]
+    assert digest.send_alerts(conn, client, 42) == 0                          # not repeated
 
 
 def test_skills_from_cv_uses_same_extractor():
@@ -117,7 +117,7 @@ def test_skills_from_cv_uses_same_extractor():
 
 def test_skills_from_cv_rejects_unknown_names():
     import pytest
-    with pytest.raises(ValueError, match="no están en config/skills.yaml"):
+    with pytest.raises(ValueError, match="not in config/skills.yaml"):
         scoring.skills_from_cv("Python", extra=["cobol antiguo"])
 
 
@@ -135,7 +135,7 @@ def test_excluded_languages_only_when_alone():
     desc = job(description="x" * 300, work_mode="remote")
     assert score(desc, skills={"selenium", "test automation"})[0] == 7
     only_java = scoring.score(desc, "qa_sdet", {"selenium", "test automation", "java"}, PROFILE, {"java"})
-    assert only_java[0] == 3 and "Solo pide lenguajes que excluiste: java" in only_java[1]
+    assert only_java[0] == 3 and "Only asks for languages you excluded: java" in only_java[1]
     java_or_python = scoring.score(desc, "qa_sdet", {"selenium", "java", "python"}, PROFILE, {"java", "python"})
     assert java_or_python[0] >= 5
 
@@ -163,9 +163,9 @@ def test_top_company_technical_jobs_never_fall_below_min_score():
     def top(title, role, company="google", **kw):
         return scoring.score({**job(title, **kw), "company": company}, role, set(), profile)
     points, notes = top("Applied AI Engineer", "ai_engineering")
-    assert points == profile["min_score"] and notes[0] == "⭐ Empresa top"
-    assert top("QA Engineer", "qa_sdet")[0] == 6                                       # no baja lo que ya iba mejor
-    assert top("Applied AI Engineer", "ai_engineering", company="HP España")[0] == 4   # solo nombre exacto
+    assert points == profile["min_score"] and notes[0] == "⭐ Top company"
+    assert top("QA Engineer", "qa_sdet")[0] == 6                                       # does not lower what was already better
+    assert top("Applied AI Engineer", "ai_engineering", company="HP España")[0] == 4   # exact name only
     assert top("Account Executive", "other")[0] < 5
     assert top("Senior Data Engineer", "data_engineering")[0] < 5
     assert top("Data Engineer", "data_engineering", location="Guadalajara, Mexico, Spain", work_mode="onsite")[0] <= 2

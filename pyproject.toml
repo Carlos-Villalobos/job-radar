@@ -1,19 +1,19 @@
 [project]
 name = "job-radar"
 version = "0.1.0"
-description = "Pipeline de ofertas de empleo (correo, ATS, scraping permitido) con digest por Telegram y radar de skills"
+description = "Job offer pipeline (email alerts, ATS, job boards) with a Telegram bot, scoring and a skills radar"
 requires-python = ">=3.12"
 dependencies = [
     "duckdb>=1.3",
     "great_expectations>=1.0",
     "pandas>=2.2",
     "python-dotenv>=1.0",
-    "pytz>=2024.1",      # DuckDB lo usa para devolver TIMESTAMPTZ
+    "pytz>=2024.1",      # DuckDB uses it to return TIMESTAMPTZ
     "pyyaml>=6.0",
     "requests>=2.32",
-    "playwright>=1.48",  # formularios de postulación (/formulario)
-    "scrapling>=0.5.3",  # solo el parser de HTML: descripción de las vacantes sin menús ni pies
-    "pypdf>=5.0",        # texto del CV para redactar el mensaje
+    "playwright>=1.48",  # application forms (/form)
+    "scrapling>=0.5.3",  # only the HTML parser: job descriptions without menus or footers
+    "pypdf>=5.0",        # text of the CV to write the message
 ]
 
 [project.optional-dependencies]

@@ -1,12 +1,12 @@
-"""Postular en formularios de "contacto" / "trabaja con nosotros" de empresas sin portal de empleo.
+"""Apply through the "contact" / "work with us" forms of companies without a careers portal.
 
-  /formulario URL  →  abre la página, localiza el formulario y sus campos, redacta con Gemini un mensaje
-                      personalizado para esa empresa (solo con lo que dice tu CV), rellena nombre, correo,
-                      teléfono, adjunta tu CV y te manda una CAPTURA del formulario relleno.
-  ✅ Enviar        →  SOLO entonces vuelve a rellenarlo y pulsa enviar. Nunca envía sin tu aprobación.
+  /form URL  →  opens the page, finds the form and its fields, writes with Gemini a message tailored to that
+                company (only with what your CV says), fills in name, email and phone, attaches your CV and sends
+                you a SCREENSHOT of the filled form.
+  ✅ Send    →  ONLY then it is filled again and submitted. It never submits without your approval.
 
-No resuelve CAPTCHAs ni responde preguntas sensibles (visado, salario…): te las deja a ti. Las casillas de
-privacidad/consentimiento se marcan solo al enviar, y te avisa de cuáles son antes.
+It does not solve CAPTCHAs or answer sensitive questions (visa, salary…): those are left to you. Privacy/consent
+boxes are only ticked when sending, and you are told which ones beforehand.
 """
 import json
 import re
@@ -21,9 +21,9 @@ from job_radar.config import DATA_DIR
 
 CV_PATH = DATA_DIR / "cv" / "cv.pdf"
 DRAFTS = DATA_DIR / "forms"
-EDITING = DRAFTS / "editando"         # id del borrador cuyo mensaje estás cambiando
+EDITING = DRAFTS / "editando"         # id of the draft whose message you are changing
 
-# Qué es cada campo, por su etiqueta / name / id / placeholder / autocomplete (el primero que coincide gana)
+# What each field is, by its label / name / id / placeholder / autocomplete (the first match wins)
 KINDS = [
     ("full_name", r"full.?name|nombre (y apellidos|completo)|name and surname|your name|tu nombre|nombre y apellido"),
     ("last_name", r"last.?name|surname|apellido|family.?name"),
@@ -75,9 +75,9 @@ COLLECT = """() => {
 # ---------------------------------------------------------------- CV
 
 def save_cv(data: bytes) -> dict:
-    """Guarda (o reemplaza) tu CV. Devuelve páginas y un trozo del texto para confirmarlo."""
+    """Saves (or replaces) your CV. Returns the pages and a piece of the text to confirm it."""
     if not data.startswith(b"%PDF"):
-        raise ValueError("no es un PDF")
+        raise ValueError("it is not a PDF")
     CV_PATH.parent.mkdir(parents=True, exist_ok=True)
     CV_PATH.write_bytes(data)
     CV_PATH.chmod(0o600)
@@ -101,15 +101,15 @@ def cv_text_path(lang: str) -> Path:
 
 
 def save_cv_text(data: bytes, lang: str) -> dict:
-    """Tu CV en texto (lo que lee el agente para adaptarlo a una oferta), uno por idioma."""
+    """Your CV as text (what the agent reads to adapt it to an offer), one per language."""
     if lang not in CV_LANGS:
-        raise ValueError("no sé el idioma: llámalo cv_es.txt / cv_en.txt o pon «es» o «en» en el pie")
+        raise ValueError("I don't know the language: name it cv_es.txt / cv_en.txt or use “es” or “en” as the caption")
     try:
         text = data.decode("utf-8").strip()
     except UnicodeDecodeError:
-        raise ValueError("no es texto UTF-8")
+        raise ValueError("it is not UTF-8 text")
     if len(text) < 200:
-        raise ValueError("tiene muy poco texto")
+        raise ValueError("it has very little text")
     path = cv_text_path(lang)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text)
@@ -122,10 +122,10 @@ def cv_text_lang(lang: str) -> str:
     return path.read_text().strip() if path and path.exists() else ""
 
 
-# ---------------------------------------------------------------- campos
+# ---------------------------------------------------------------- fields
 
 def classify(field: dict) -> str | None:
-    """Tipo de campo (full_name, email, cv…) o None si no se sabe qué poner."""
+    """Kind of field (full_name, email, cv…), or None if it is unclear what to write."""
     t = field["type"]
     if t == "file":
         return "cv"
@@ -156,7 +156,7 @@ def contact() -> dict:
 
 
 def plan(info: dict, message: str, company: str) -> dict:
-    """Qué va en cada campo. Lo que no se sabe rellenar se lista para que lo hagas tú."""
+    """What goes in each field. Whatever cannot be filled is listed for you to do."""
     me = contact()
     values, consents, unknown = [], [], []
     for field in info["fields"]:
@@ -181,21 +181,21 @@ def plan(info: dict, message: str, company: str) -> dict:
     return {"values": values, "consents": consents, "unknown": unknown, "submit": submit and submit["sel"]}
 
 
-# ---------------------------------------------------------------- mensaje
+# ---------------------------------------------------------------- message
 
 def write_message(company: str, about: str, lang: str) -> tuple[str, str | None]:
-    """(mensaje, aviso). Si Gemini falla, una plantilla sobria y el motivo."""
+    """(message, notice). If Gemini fails, a plain template and the reason."""
     me, cv = contact(), cv_text()
-    language = "inglés" if lang.lower().startswith("en") else "español"
-    prompt = f"""Redacta en {language} el mensaje de una candidatura espontánea para el formulario de contacto de
-la empresa «{company}». Reglas estrictas:
-- Usa SOLO hechos que aparecen en el CV de abajo. No inventes experiencia, cifras, títulos ni tecnologías.
-- Conecta 1 o 2 cosas concretas de lo que hace la empresa (texto de su web, abajo) con la experiencia del CV.
-- Entre 110 y 170 palabras, tono profesional y cercano, sin listas, sin asunto, sin marcadores [como este].
-- Indica que adjunta su CV y que le encantaría conversar. Firma con: {me['full_name'] or 'el nombre del CV'}.
-- No menciones visado, permisos, salario ni disponibilidad horaria.
+    language = "English" if lang.lower().startswith("en") else "Spanish"
+    prompt = f"""Write in {language} the message of a spontaneous application for the contact form of
+the company “{company}”. Strict rules:
+- Use ONLY facts that appear in the CV below. Do not invent experience, figures, degrees or technologies.
+- Connect 1 or 2 specific things the company does (text from its website, below) with the experience in the CV.
+- Between 110 and 170 words, professional and friendly tone, no lists, no subject, no placeholders [like this].
+- Say that the CV is attached and that you would love to talk. Sign as: {me['full_name'] or 'the name in the CV'}.
+- Do not mention visa, permits, salary or working hours.
 
-TEXTO DE LA WEB DE LA EMPRESA:
+TEXT FROM THE COMPANY'S WEBSITE:
 {about[:3500]}
 
 CV:
@@ -207,10 +207,10 @@ CV:
                     "Adjunto mi CV, donde encontraréis mi experiencia en QA y automatización de pruebas con Python, "
                     "SQL y CI/CD. Me encantaría conversar sobre cómo puedo aportar a vuestro equipo.\n\n"
                     f"Un saludo,\n{me['full_name']}")
-        return template, f"Mensaje genérico: {e}"
+        return template, f"Generic message: {e}"
 
 
-# ---------------------------------------------------------------- navegador
+# ---------------------------------------------------------------- browser
 
 def _browser(p):
     browser = p.chromium.launch(headless=True)
@@ -221,7 +221,7 @@ def _open(page, url: str) -> dict:
     page.goto(url, wait_until="domcontentloaded", timeout=45_000)
     try:
         page.wait_for_load_state("networkidle", timeout=10_000)
-    except Exception:  # noqa: BLE001 - hay webs que nunca quedan "quietas"
+    except Exception:  # noqa: BLE001 - some websites never become "idle"
         pass
     info = page.evaluate(COLLECT)
     info["captcha"] = bool(CAPTCHA.search(page.content()))
@@ -245,11 +245,11 @@ def _company(url: str, info: dict) -> str:
     if 2 <= len(head) <= 40:
         return head
     host = urlsplit(url).netloc.lower().removeprefix("www.")
-    return host.split(".")[0].replace("-", " ").title() or "la empresa"
+    return host.split(".")[0].replace("-", " ").title() or "the company"
 
 
 def prepare(url: str) -> dict:
-    """Abre el formulario, redacta el mensaje, lo rellena SIN enviar y guarda el borrador con su captura."""
+    """Opens the form, writes the message, fills it in WITHOUT sending and saves the draft with its screenshot."""
     from playwright.sync_api import sync_playwright
     draft_id = secrets.token_hex(4)
     DRAFTS.mkdir(parents=True, exist_ok=True)
@@ -259,7 +259,7 @@ def prepare(url: str) -> dict:
         try:
             info = _open(page, url)
             if not info["fields"]:
-                raise ValueError("no encontré ningún formulario en esa página")
+                raise ValueError("I found no form on that page")
             company = _company(url, info)
             about = "\n".join(x for x in (info["title"], info["description"], info["text"]) if x)
             message, warning = write_message(company, about, info["lang"])
@@ -276,7 +276,7 @@ def prepare(url: str) -> dict:
 
 
 def refill(draft_id: str, message: str) -> dict:
-    """Cambia el mensaje y rehace la captura (sigue sin enviar)."""
+    """Changes the message and redoes the screenshot (still not sent)."""
     from playwright.sync_api import sync_playwright
     draft = load(draft_id)
     draft["message"] = message
@@ -296,13 +296,13 @@ def refill(draft_id: str, message: str) -> dict:
 
 
 def submit(draft_id: str) -> dict:
-    """Con tu ✅: rellena de nuevo, marca las casillas de consentimiento y pulsa enviar. Devuelve el resultado."""
+    """With your ✅: fills it again, ticks the consent boxes and presses send. Returns the result."""
     from playwright.sync_api import sync_playwright
     draft = load(draft_id)
     if draft["captcha"]:
-        return {"ok": False, "reason": "la página tiene CAPTCHA: tienes que enviarlo tú", "screenshot": None}
+        return {"ok": False, "reason": "the page has a CAPTCHA: you have to send it yourself", "screenshot": None}
     if not draft["submit"]:
-        return {"ok": False, "reason": "no encontré el botón de enviar", "screenshot": None}
+        return {"ok": False, "reason": "I could not find the send button", "screenshot": None}
     shot = DRAFTS / f"{draft_id}-enviado.png"
     with sync_playwright() as p:
         browser, page = _browser(p)
@@ -325,26 +325,26 @@ def submit(draft_id: str) -> dict:
             browser.close()
     draft["sent_at"] = datetime.now(timezone.utc).isoformat() if ok else None
     _save(draft)
-    return {"ok": ok, "reason": None if ok else "no veo confirmación: revisa la captura", "screenshot": str(shot)}
+    return {"ok": ok, "reason": None if ok else "I see no confirmation: check the screenshot", "screenshot": str(shot)}
 
 
 def summary(draft: dict) -> str:
-    """Resumen para Telegram (HTML) de lo que se enviará."""
+    """Telegram summary (HTML) of what will be sent."""
     import html
-    lines = [f"📝 <b>Formulario de {html.escape(draft['company'])}</b> — revisa antes de enviar"]
+    lines = [f"📝 <b>Form of {html.escape(draft['company'])}</b> — check it before sending"]
     for v in draft["values"]:
         if v["kind"] == "message":
             continue
-        value = "tu CV (PDF)" if v["kind"] == "cv" else v["value"]
+        value = "your CV (PDF)" if v["kind"] == "cv" else v["value"]
         lines.append(f"• {html.escape(v['label'][:40])}: {html.escape(value)}")
     if not any(v["kind"] == "cv" for v in draft["values"]):
-        lines.append("• (el formulario no pide CV)")
+        lines.append("• (the form does not ask for a CV)")
     if draft["consents"]:
-        lines.append("☑️ Al enviar marcaré: " + "; ".join(html.escape(c["label"][:60]) for c in draft["consents"]))
+        lines.append("☑️ When sending I will tick: " + "; ".join(html.escape(c["label"][:60]) for c in draft["consents"]))
     if draft["unknown"]:
-        lines.append("⚠️ Sin rellenar (tendrás que hacerlo tú): " + "; ".join(html.escape(u[:50]) for u in draft["unknown"]))
+        lines.append("⚠️ Not filled in (you will have to do it): " + "; ".join(html.escape(u[:50]) for u in draft["unknown"]))
     if draft["captcha"]:
-        lines.append("🤖 Tiene CAPTCHA: no puedo enviarlo yo, ábrelo y envíalo tú.")
+        lines.append("🤖 It has a CAPTCHA: I cannot send it, open it and send it yourself.")
     if draft.get("warning"):
         lines.append(f"ℹ️ {html.escape(draft['warning'])}")
     lines.append(f"\n<b>Mensaje:</b>\n{html.escape(draft['message'])}")
@@ -359,5 +359,5 @@ def _save(draft: dict) -> None:
 def load(draft_id: str) -> dict:
     path = DRAFTS / f"{re.sub(r'[^0-9a-f]', '', draft_id)}.json"
     if not path.exists():
-        raise ValueError("ese borrador ya no existe")
+        raise ValueError("that draft no longer exists")
     return json.loads(path.read_text())

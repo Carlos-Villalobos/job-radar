@@ -1,6 +1,6 @@
-# Digest a las 09:30 y a las 20:30 de Madrid. Persistent: si la máquina estaba apagada a esa hora, se envía al arrancar.
+# Digest at 09:30 and 20:30, Madrid time. Persistent: if the machine was off at that time, it is sent on boot.
 [Unit]
-Description=job-radar: digest a las 09:30 y 20:30
+Description=job-radar: digest at 09:30 and 20:30
 
 [Timer]
 OnCalendar=*-*-* 09,20:30:00 Europe/Madrid

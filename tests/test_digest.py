@@ -1,4 +1,4 @@
-"""Digest con una base temporal y un cliente de Telegram falso (no se envía nada de verdad)."""
+"""Digest with a temporary database and a fake Telegram client (nothing is really sent)."""
 from job_radar import digest, radar, store, tracker
 from job_radar.normalize import build_job
 from job_radar.roles import load_roles
@@ -30,13 +30,13 @@ def make_db(tmp_path, jobs):
 def test_select_filters(tmp_path):
     conn = make_db(tmp_path, [
         job("QA Engineer", n=1),
-        job("QA Engineer", location="New York, United States", n=2),   # ubicación excluida
-        job("Senior QA Engineer", n=3),                                # título excluido
+        job("QA Engineer", location="New York, United States", n=2),   # excluded location
+        job("Senior QA Engineer", n=3),                                # excluded title
         job("Treasury Analyst", n=4),                                  # other
         job("Junior Python Developer", n=5),
     ])
     titles = [j["title"] for j in digest.select(conn, CFG, load_roles(), days=3)]
-    assert titles == ["QA Engineer", "Junior Python Developer"]           # en el orden de roles.yaml
+    assert titles == ["QA Engineer", "Junior Python Developer"]           # in roles.yaml order
 
 
 def test_pick_is_fair_between_roles():
@@ -51,10 +51,10 @@ def test_daily_sends_once_and_marks(tmp_path):
     first = digest.send_daily(conn, client, 42, cfg=CFG)
     assert first["sent"] == 2 and len(client.sent) == 1
     message = client.sent[0]
-    assert "QA Engineer" in message["text"] and "&amp;b=2" in message["text"]       # URL escapada en HTML
+    assert "QA Engineer" in message["text"] and "&amp;b=2" in message["text"]       # URL escaped in HTML
     assert all(len(b["callback_data"].encode()) <= 64 for row in message["keyboard"] for b in row)
-    second = digest.send_daily(conn, client, 42, cfg=CFG)                         # nada nuevo
-    assert second["sent"] == 0 and "sin ofertas nuevas" in client.sent[1]["text"]
+    second = digest.send_daily(conn, client, 42, cfg=CFG)                         # nothing new
+    assert second["sent"] == 0 and "no new offers" in client.sent[1]["text"]
 
 
 def test_dry_run_does_not_mark(tmp_path):
@@ -91,5 +91,5 @@ def test_entry_formato_nuevo():
            "salary_min": None, "salary_max": None, "salary_currency": None, "salary_period": None,
            "source": "linkedin_email", "notes": ["Tienes: python"]}
     assert digest.entry(job) == ('🟢 <b>8</b> #3 <b><a href="https://x/1">Data &amp; AI Intern</a></b>\n'
-                                 "🏢 HP · 📍 Sant Cugat del Vallès · 🏠 híbrido")
-    assert digest._place("Spain") == "España"
+                                 "🏢 HP · 📍 Sant Cugat del Vallès · 🏠 hybrid")
+    assert digest._place("Spain") == "Spain"

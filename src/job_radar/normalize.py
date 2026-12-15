@@ -1,4 +1,4 @@
-"""Reglas de normalización: texto libre de cada fuente → campos del esquema. Sin modelos: reglas probadas en Pytest."""
+"""Normalisation rules: free text from each source → schema fields. No models: rules tested with Pytest."""
 import hashlib
 import re
 import unicodedata
@@ -8,7 +8,7 @@ from job_radar.schema import Job
 
 # ---------------------------------------------------------------- id_hash
 
-# Adornos que cambian entre fuentes para la misma oferta: "(m/f/d)", "(H/M)", "- Remoto", rangos salariales…
+# Decorations that change between sources for the same offer: "(m/f/d)", "(H/M)", "- Remoto", salary ranges…
 TITLE_NOISE = re.compile(
     r"\((?:m/f/d|f/m/d|m/w/d|h/m|m/h|x/f/m|f/m/x|all genders|gn)\)|\b(?:m/f/d|h/m)\b|"
     r"[|·–-]\s*(?:remote|remoto|hybrid|híbrido|hibrido|on-?site|presencial)\b.*$|"
@@ -18,7 +18,7 @@ LEGAL_SUFFIX = re.compile(r"\b(?:s\.?l\.?u?|s\.?a\.?|gmbh|ltd|inc|llc|plc|s\.?l\
 
 
 def _fold(text: str) -> str:
-    """minúsculas, sin acentos, sin signos, espacios simples."""
+    """lowercase, no accents, no punctuation, single spaces."""
     text = unicodedata.normalize("NFKD", text or "").encode("ascii", "ignore").decode().lower()
     return re.sub(r"[^a-z0-9]+", " ", text).strip()
 
@@ -42,7 +42,7 @@ def make_id_hash(title: str, company: str, location: str) -> str:
     return hashlib.sha1(key.encode()).hexdigest()[:16]
 
 
-# ---------------------------------------------------------------- URL canónica
+# ---------------------------------------------------------------- canonical URL
 
 TRACKING = re.compile(r"^(?:utm_\w*|trk\w*|refid|trackingid|lipi|midtoken|midsig|eid|otptoken|gh_src|source|ref)$", re.I)
 
@@ -57,7 +57,7 @@ def canonical_url(url: str) -> str:
     return urlunsplit((parts.scheme or "https", parts.netloc.lower(), parts.path.rstrip("/") or "/", query, ""))
 
 
-# ---------------------------------------------------------------- modalidad, jornada y salario
+# ---------------------------------------------------------------- work mode, schedule and salary
 
 REMOTE = re.compile(r"\b(?:remote|remoto|teletrabajo|100\s?% (?:remote|remoto)|work from home|full remote)\b", re.I)
 HYBRID = re.compile(r"\b(?:hybrid|h[ií]brid[oa]|semipresencial)\b", re.I)
@@ -68,7 +68,7 @@ HOURS = re.compile(r"\b(\d{1,2})\s*(?:h|horas|hours|hrs)\b\.?\s*(?:/|a la|por|pe
 
 
 def work_mode(*texts: str) -> str:
-    """Prioridad: título y ubicación primero (más fiables), luego la descripción."""
+    """Priority: title and location first (more reliable), then the description."""
     for text in texts:
         if HYBRID.search(text or ""):
             return "hybrid"
@@ -108,7 +108,7 @@ def salary(text: str) -> tuple[float | None, float | None, str | None, str | Non
     """'€30.000 Al Año' → (30000, 30000, EUR, year) · '€40K - €42K' → (40000, 42000, EUR, None) · '$35/hr'."""
     for m in SALARY.finditer(text or ""):
         cur = next((m.group(g) for g in ("c1", "c2", "c3", "c4") if m.group(g)), None)
-        if not cur:  # sin moneda no es un salario (evita años, horas, etc.)
+        if not cur:  # no currency means it is not a salary (avoids years, hours, etc.)
             continue
         low = _amount(m.group("a"), bool(m.group("k1") or m.group("k2")))
         high = _amount(m.group("b"), bool(m.group("k2"))) if m.group("b") else low
@@ -121,12 +121,12 @@ def salary(text: str) -> tuple[float | None, float | None, str | None, str | Non
     return None, None, None, None
 
 
-# ---------------------------------------------------------------- de una fuente al esquema
+# ---------------------------------------------------------------- from a source to the schema
 
 def build_job(*, title: str, company: str, location: str, description: str, source: str, source_id: str,
               url: str, complete: bool, posted_at=None, work_mode_hint: str | None = None,
               schedule_hint: str | None = None) -> Job:
-    """Los *_hint vienen de campos estructurados de la fuente (ATS) y tienen prioridad sobre el texto."""
+    """The *_hint values come from structured fields of the source (ATS) and take priority over the text."""
     text = " ".join([title, location, description])
     sched, hours = schedule(text)
     smin, smax, cur, period = salary(" ".join([title, description]))

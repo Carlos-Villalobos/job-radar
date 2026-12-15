@@ -1,10 +1,10 @@
-# Tu perfil VERIFICADO para las skills de Claude: solo lo que puedas demostrar. Cambia cada [RELLENAR].
-# (La nota del bot usa otro archivo: config/profile.yaml)
-nombre: "[RELLENAR]"
-titulo: "[RELLENAR]"              # p. ej. "QA Engineer | Python, Selenium"
-ubicacion: "[RELLENAR]"
-idiomas: ["[RELLENAR]"]           # con nivel, p. ej. "español (nativo)", "inglés (B2)"
-seniority: "[RELLENAR]"           # intern | junior | mid | senior | lead
-anios_experiencia: "[RELLENAR]"
-habilidades: ["[RELLENAR]"]
-certificaciones: []               # solo las que tengas con constancia
+# Your VERIFIED profile for the Claude skills: only what you can prove. Replace each [FILL IN].
+# (The bot's score uses another file: config/profile.yaml)
+name: "[FILL IN]"
+headline: "[FILL IN]"             # e.g. "QA Engineer | Python, Selenium"
+location: "[FILL IN]"
+languages: ["[FILL IN]"]          # with the level, e.g. "Spanish (native)", "English (B2)"
+seniority: "[FILL IN]"            # intern | junior | mid | senior | lead
+years_of_experience: "[FILL IN]"
+skills: ["[FILL IN]"]
+certifications: []                # only those you can prove
