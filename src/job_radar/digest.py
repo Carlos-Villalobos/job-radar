@@ -105,8 +105,7 @@ def _details(job: dict) -> str:
         parts.append("⚠️ full-time")
     if job["salary_min"]:
         high = f"–{job['salary_max']:,.0f}" if job["salary_max"] and job["salary_max"] != job["salary_min"] else ""
-        parts.append(f"💶 {job['salary_min']:,.0f}{high} {job['salary_currency'] or ''}/{PERIOD.get(job['salary_period'], job['salary_period'] or '')}"
-                     .replace(",", "."))
+        parts.append(f"💶 {job['salary_min']:,.0f}{high} {job['salary_currency'] or ''}/{PERIOD.get(job['salary_period'], job['salary_period'] or '')}")
     return " · ".join(html.escape(p) for p in parts if p)
 
 
