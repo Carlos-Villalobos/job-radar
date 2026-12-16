@@ -15,7 +15,7 @@ def generate(prompt: str, temperature: float = 0.6) -> str:
     key = env("GEMINI_API_KEY")
     if not key:
         raise GeminiError("GEMINI_API_KEY is missing in .env")
-    model = env("GEMINI_MODEL", "gemini-2.5-flash")
+    model = env("GEMINI_MODEL", "gemini-3.5-flash-lite")
     try:
         r = requests.post(API.format(model=model), headers={"x-goog-api-key": key},
                           json={"contents": [{"parts": [{"text": prompt}]}],
