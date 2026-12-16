@@ -544,3 +544,10 @@ def test_search_language_is_chosen_from_the_bot(tmp_path):
     assert "Usage" in client.sent[-1]["text"] and roles.search_languages() == ["es"]
     bot.handle_update(text("/language both"), client, CHAT, connect)
     assert {"pruebas", "test engineer"} <= set(roles.title_terms())
+
+
+def test_in_a_group_it_ignores_other_bots_commands():
+    client = FakeClient()
+    for command in ("/trip", "/help"):
+        bot.handle_update({"message": {"chat": {"id": -100}, "text": command}}, client, "-100", None)
+    assert len(client.sent) == 1 and "job-radar" in client.sent[0]["text"]

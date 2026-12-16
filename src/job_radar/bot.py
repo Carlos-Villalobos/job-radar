@@ -131,7 +131,8 @@ def handle_update(update: dict, client, chat_id, connect=store.connect) -> None:
         return
     handler = COMMAND_HANDLERS.get(command) or (_status_command if command in STATUS_COMMANDS else None)
     if handler is None:
-        client.send_message(chat_id, "I don't know that command. /help")
+        if not str(chat_id).startswith("-"):        # in a group it may be another bot's command
+            client.send_message(chat_id, "I don't know that command. /help")
         return
     conn = connect(wait=DB_WAIT)
     try:
