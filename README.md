@@ -284,6 +284,19 @@ bot opens the API, and the API only answers whoever sends it in the `X-Job-Radar
 
 **3. The n8n workflow** (the API's paths and fields are in Spanish)
 
+**Quick way:** import [`n8n/radar-agent.json`](n8n/radar-agent.json) (*Workflows → Import from file*). It is a read-only
+agent for job-radar and, if you use it, [flight-radar](https://github.com/Carlos-Villalobos/flight-radar). Then:
+
+1. Create a *Header Auth* credential with `X-Job-Radar-Token` and select it in **Webhook** and in the five job tools.
+2. Create another one with `X-Flight-Radar-Token` (its `FLIGHT_API_TOKEN`) for the four `flight_…` tools, or delete them.
+3. Select your Gemini credential in **Gemini**.
+4. With Docker (option D), change `host.docker.internal` to `bot` in the job tools.
+
+Its path is `radar`, so in step 4 the URL ends in `/webhook/radar`. The offers and your questions are sent to Gemini; your
+CV is not.
+
+**By hand**, if you also want it to read your CV or change statuses:
+
 | Node | Settings |
 |---|---|
 | **Webhook** | Method POST, path `job-radar`. *Authentication*: Header Auth, name `X-Job-Radar-Token`, value your token. *Respond*: Using 'Respond to Webhook' Node. |

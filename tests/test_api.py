@@ -105,3 +105,17 @@ def test_describe_workday_url(monkeypatch):
     assert seen == ["https://bbva.wd3.myworkdayjobs.com/wday/cxs/bbva/BBVA/job/Madrid/QA-Engineer_R123"]
     assert "pytest" in text and "<" not in text
     assert api.ats.describe("https://example.com/job/1") == ""
+
+
+def test_n8n_workflow_is_read_only_and_has_no_credentials():
+    from pathlib import Path
+    flow = json.loads((Path(__file__).parents[1] / "n8n/radar-agent.json").read_text())
+    tools = [n for n in flow["nodes"] if n["type"].endswith("httpRequestTool")]
+    assert len(tools) == 9 and all(n["parameters"].get("method", "GET") == "GET" for n in tools)
+    assert not any("credentials" in n for n in flow["nodes"]) and not any("/cv" in n["parameters"]["url"] for n in tools)
+    names = {n["name"] for n in flow["nodes"]}
+    assert all(link["node"] in names for outs in flow["connections"].values() for kind in outs.values()
+               for branch in kind for link in branch)
+    for n in tools:
+        path = n["parameters"]["url"].rsplit("/", 1)[1]
+        assert ":8766/" in n["parameters"]["url"] or f"GET  /{path}" in api.__doc__
