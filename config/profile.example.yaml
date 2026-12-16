@@ -2,6 +2,8 @@
 # your CV proves: skills must be names from config/skills.yaml.
 
 min_score: 5                       # threshold: the digest and /pending only show offers with this score or more
+forget_days: null                  # e.g. 14: after each digest, deletes for good the offers below min_score that no
+                                   # source has shown for 14 days (never those you marked, annotated or added)
 alert_score: 8                     # instant alert when an ingest ends
 target_roles: [qa_sdet]            # your area (families in config/roles.yaml): +5
 adjacent_roles: [ai_engineering, software_dev]   # adjacent roles: +3

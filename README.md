@@ -520,6 +520,7 @@ To use it without the bot or check something by hand (in Docker: `docker compose
 .venv/bin/python -m job_radar ingest --source ats    # a single source: linkedin_email | ats | boards
 .venv/bin/python -m job_radar validate               # only Great Expectations
 .venv/bin/python -m job_radar stats                  # counts, duplicates and latest runs
+.venv/bin/python -m job_radar clean                  # old low-score offers: lists them (--apply deletes them for good)
 .venv/bin/python -m job_radar radar                  # most requested skills per role family (last 30 days)
 .venv/bin/python -m job_radar radar --role qa_sdet --top 20 --days 90
 .venv/bin/python -m job_radar digest --dry-run        # see the digest without sending it or marking anything

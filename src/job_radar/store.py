@@ -3,6 +3,8 @@
 Deduplication: `id_hash` is the primary key. If an offer already exists, only `last_seen_at` is updated, the source
 is added to `sources` and, if the new version is complete and the saved one is not, its data is completed.
 """
+import os
+import shutil
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -163,6 +165,79 @@ def _load_batch(conn, rows: list[dict]) -> None:
                  f"SELECT {', '.join(COLUMNS)} FROM jobs LIMIT 0")
     placeholders = ", ".join("?" * len(COLUMNS))
     conn.executemany(f"INSERT INTO batch VALUES ({placeholders})", [[r[c] for c in COLUMNS] for r in rows])
+
+
+STALE = """
+SELECT j.id_hash, j.n, s.score, j.title, j.company FROM jobs j JOIN job_scores s USING (id_hash)
+WHERE s.score < ? AND j.status = 'nueva' AND j.status_at IS NULL AND coalesce(j.notes, '') = ''
+  AND NOT list_contains(j.sources, 'manual')
+  -- counted from the last ingest, not from today: nothing goes stale while the machine is off
+  AND j.last_seen_at < (SELECT max(run_at) FROM ingest_runs) - to_days(CAST(? AS INTEGER))
+ORDER BY s.score DESC, j.n"""
+
+
+def stale(conn, below: int, days: int) -> list[tuple]:
+    """Low-score offers no source has shown for `days` days: (id_hash, n, score, title, company). Never the ones you
+    marked, annotated or added yourself."""
+    return conn.execute(STALE, [below, days]).fetchall()
+
+
+def prune(conn, below: int, days: int) -> int:
+    """Deletes the stale offers for good. Those still published stay: they would come back in the next ingest."""
+    ids = [row[0] for row in stale(conn, below, days)]
+    if ids:
+        conn.begin()
+        try:
+            for table in ("job_scores", "job_roles", "job_skills", "digest_items", "jobs"):
+                conn.execute(f"DELETE FROM {table} WHERE id_hash IN (SELECT unnest(?))", [ids])
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+    return len(ids)
+
+
+def compact(path: Path = DB_PATH, min_mb: float = 100) -> tuple[int, int] | None:
+    """Rewrites the database without the empty space that every ingest leaves (DuckDB does not give it back). Returns
+    (bytes before, after), or None if it is under `min_mb`. The original is only replaced by an identical copy."""
+    before = path.stat().st_size
+    if before < min_mb * 1e6:
+        return None
+    copy = path.with_name(path.name + ".compact")
+    wal = copy.with_name(copy.name + ".wal")
+    copy.unlink(missing_ok=True)
+    wal.unlink(missing_ok=True)
+    conn = connect(path, wait=120)          # held until the end: nobody else can write meanwhile
+    try:
+        conn.execute("CHECKPOINT")
+        source = conn.execute("SELECT current_database()").fetchone()[0]
+        conn.execute(f"ATTACH '{copy}' AS compacted")
+        conn.execute(f'COPY FROM DATABASE "{source}" TO compacted')
+        conn.execute("CHECKPOINT compacted")
+        conn.execute("DETACH compacted")
+        # checked on the closed file, as the next program will find it: nothing may be left in its .wal
+        if wal.exists():
+            raise RuntimeError("the compacted copy was not fully written: the original is kept")
+        conn.execute(f"ATTACH '{copy}' AS compacted (READ_ONLY)")
+        if _fingerprint(conn, source) != _fingerprint(conn, "compacted"):
+            raise RuntimeError("the compacted copy is not identical: the original is kept")
+        conn.execute("DETACH compacted")
+        conn.execute("PRAGMA disable_checkpoint_on_shutdown")       # the old file is not touched again
+        shutil.copymode(path, copy)
+        os.replace(copy, path)
+    finally:
+        conn.close()
+        copy.unlink(missing_ok=True)
+        wal.unlink(missing_ok=True)
+    return before, path.stat().st_size
+
+
+def _fingerprint(conn, database: str) -> list:
+    tables = [t for (t,) in conn.execute("SELECT table_name FROM duckdb_tables() WHERE database_name = ? AND NOT temporary "
+                                         "ORDER BY 1", [database]).fetchall()]
+    rows = [(t, *conn.execute(f'SELECT count(*), bit_xor(hash(t)) FROM "{database}"."{t}" t').fetchone()) for t in tables]
+    return rows + conn.execute("SELECT sequence_name, last_value FROM duckdb_sequences() WHERE database_name = ? ORDER BY 1",
+                               [database]).fetchall()
 
 
 def export_parquet(conn, out_dir: Path = PARQUET_DIR) -> list[str]:

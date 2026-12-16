@@ -8,6 +8,7 @@
     python -m job_radar profile --from-cv PATH/cv.md                # skills of your CV -> config/profile.yaml
     python -m job_radar validate                                    # Great Expectations (exit code 1 on failure)
     python -m job_radar stats                                       # counts and duplicate check
+    python -m job_radar clean [--days 14] [--apply]                 # old low-score offers: list them, or delete and compact
     python -m job_radar export                                      # Parquet copy
 """
 import argparse
@@ -172,6 +173,42 @@ def digest_cmd(args) -> int:
     client, chat_id = _telegram()
     result = digest.send_daily(conn, client, chat_id)
     print(f"[digest] sent: {result['sent']} · waiting: {result['waiting']}")
+    conn.close()
+    try:
+        _tidy()
+    except Exception as e:      # the digest is already sent: the next one tries again
+        print(f"[clean] ⚠️ {type(e).__name__}: {e}")
+    return 0
+
+
+def _tidy() -> None:
+    """After the digest: deletes the old low-score offers (only with `forget_days` in your profile) and compacts."""
+    from job_radar import scoring
+    profile = scoring.load_profile() or {}
+    if profile.get("forget_days"):
+        deleted = _with_db(lambda conn: store.prune(conn, profile["min_score"], int(profile["forget_days"])))
+        print(f"[clean] old offers deleted: {deleted}")
+    if sizes := store.compact():
+        print(f"[clean] database compacted: {sizes[0] / 1e6:.0f} → {sizes[1] / 1e6:.0f} MB")
+
+
+def clean(args) -> int:
+    from job_radar import scoring
+    profile = scoring.load_profile()
+    if not profile:
+        raise SystemExit("Without config/profile.yaml there is no score: nothing to clean")
+    if args.days < 1:
+        raise SystemExit("--days must be 1 or more")
+    below = profile["min_score"]
+    if not args.apply:
+        rows = _with_db(lambda conn: store.stale(conn, below, args.days))
+        for _, n, score, title, company in rows:
+            print(f"#{n} · {score} · {title} · {company}")
+        print(f"{len(rows)} offers with score < {below} not seen for {args.days} days. Delete them for good: add --apply")
+        return 0
+    print(f"Deleted: {_with_db(lambda conn: store.prune(conn, below, args.days))}")
+    before, after = store.compact(min_mb=0)
+    print(f"Database: {before / 1e6:.1f} → {after / 1e6:.1f} MB")
     return 0
 
 
@@ -215,6 +252,9 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("validate")
     sub.add_parser("stats")
     sub.add_parser("export")
+    p = sub.add_parser("clean")
+    p.add_argument("--days", type=int, default=14, help="Not seen in any source for N days")
+    p.add_argument("--apply", action="store_true", help="Delete them for good and compact the database")
     p = sub.add_parser("digest")
     p.add_argument("--dry-run", action="store_true", help="Show the message without sending it or marking anything")
     sub.add_parser("bot")
@@ -225,7 +265,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--top", type=int, default=10, help="Skills per family")
     p.add_argument("--role", help="Only one family (key in config/roles.yaml)")
     args = parser.parse_args(argv)
-    commands = {"ingest": ingest, "stats": stats, "export": export, "radar": radar_report, "digest": digest_cmd, "bot": bot_cmd, "profile": profile_cmd,
+    commands = {"ingest": ingest, "stats": stats, "export": export, "clean": clean, "radar": radar_report, "digest": digest_cmd, "bot": bot_cmd, "profile": profile_cmd,
                 "validate": lambda _a: validate_report(store.connect())}
     return commands[args.cmd](args)
 
