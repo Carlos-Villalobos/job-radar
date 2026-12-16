@@ -26,15 +26,17 @@ DEFAULTS = {"max_items": 15, "max_age_days": 3, "pending_days": 7, "follow_up_da
 MODE = {"remote": "remote", "hybrid": "hybrid", "onsite": "on-site"}
 PERIOD = {"year": "year", "month": "month", "week": "week", "day": "day", "hour": "h"}
 PAGE_SIZE = 10      # offers per page in /all
+PENDING_PAGE = 5    # and in /pending
 
 CANDIDATES = """
 SELECT j.id_hash, j.n, j.title, j.company, j.location, j.work_mode, j.schedule, j.weekly_hours,
-       j.salary_min, j.salary_max, j.salary_currency, j.salary_period, j.url, r.role, s.score, s.notes
+       j.salary_min, j.salary_max, j.salary_currency, j.salary_period, j.url, j.status, r.role, s.score, s.notes
 FROM jobs j
 JOIN job_roles r USING (id_hash)
 LEFT JOIN job_scores s USING (id_hash)
 LEFT JOIN digest_items d USING (id_hash)
-WHERE j.status = 'nueva' AND j.ingested_at >= to_timestamp(?)
+WHERE (j.status = 'nueva' OR j.status_at >= to_timestamp(?))     -- ? = when the list was opened (pages of /pending)
+  AND j.ingested_at BETWEEN to_timestamp(?) AND to_timestamp(?)
   AND (d.id_hash IS NULL OR ?)          -- ? = include those already sent (/pending)
   AND (CAST(? AS INTEGER) IS NULL AND r.role <> 'other' OR s.score >= CAST(? AS INTEGER))   -- no profile: by family
 ORDER BY s.score DESC NULLS LAST, j.ingested_at DESC, j.title
@@ -47,11 +49,12 @@ def load_config(path: Path = CONFIG_FILE) -> dict:
 
 
 def select(conn, cfg: dict, roles: list[Role], days: int, include_sent: bool = False,
-           min_score: int | None = None) -> list[dict]:
+           min_score: int | None = None, at: float | None = None) -> list[dict]:
     """Candidate offers, already filtered. With `min_score`: those with that score or more, best first. Without it
-    (no profile): those of the radar's families, sorted by family."""
-    since = (datetime.now(timezone.utc) - timedelta(days=days)).timestamp()
-    cursor = conn.execute(CANDIDATES, [since, include_sent, min_score, min_score])
+    (no profile): those of the radar's families, sorted by family. `at` (epoch): the list as it was at that moment, so
+    marking an offer or a new ingest does not move the others to another page."""
+    now = at or datetime.now(timezone.utc).timestamp()
+    cursor = conn.execute(CANDIDATES, [at, now - timedelta(days=days).total_seconds(), now, include_sent, min_score, min_score])
     columns = [c[0] for c in cursor.description]
     excluded = [alias_pattern(loc) for loc in cfg["exclude_locations"]]
     excluded_titles = [alias_pattern(t) for t in cfg["exclude_titles"]]
@@ -149,7 +152,7 @@ def render(jobs: list[dict], roles: list[Role], title: str, footer: str = "") ->
                     count = sum(j["role"] == current for j in jobs)
                     lines.append(f"\n<b>{html.escape(labels.get(current, current))}</b> ({count})")
                 lines.append(entry(job))
-            keyboard.append(buttons(n, job["id_hash"]))
+            keyboard.append(status_row(n, job["id_hash"], job.get("status", "nueva")))
         text = "\n".join(lines) + (f"\n\n{footer}" if footer else "")
         if len(text) <= MAX_CHARS or not jobs:
             return text, keyboard, jobs
@@ -223,20 +226,32 @@ def pending(conn, cfg: dict | None = None) -> list[dict]:
                   min_score=profile["min_score"] if profile else None)
 
 
-def send_pending(conn, client, chat_id, cfg: dict | None = None) -> int:
+def send_pending(conn, client, chat_id, cfg: dict | None = None) -> None:
+    radar.refresh(conn, roles=load_roles())
+    client.send_message(chat_id, *render_pending(conn, cfg=cfg))
+
+
+def render_pending(conn, page: int = 1, opened: int | None = None, cfg: dict | None = None) -> tuple[str, list]:
+    """/pending, 5 per page with ◀️ ▶️. `opened` (epoch in ms) travels in the buttons: every page belongs to the list of
+    that moment, and what you mark stays in its place with its undo button."""
     cfg = cfg or load_config()
     roles = load_roles()
     profile = scoring.load_profile()
     min_score = profile["min_score"] if profile else None
-    candidates = pending(conn, cfg)
-    if not candidates:
-        client.send_message(chat_id, "✨ No offers left to review.")
-        return 0
+    opened = opened or int(datetime.now(timezone.utc).timestamp() * 1000) + 1
+    jobs = select(conn, cfg, roles, cfg["pending_days"], include_sent=True, min_score=min_score, at=opened / 1000)
+    if not jobs:
+        return "✨ No offers left to review.", []
+    pages = -(-len(jobs) // PENDING_PAGE)
+    page = min(max(page, 1), pages)
     bar = f" with score ≥ {min_score}" if min_score is not None else ""
-    title = f"🗂 <b>Pending</b> · {len(candidates)} not reviewed{bar} (last {cfg['pending_days']} days)"
-    text, keyboard, jobs = render(pick(candidates, cfg["max_items"]), roles, title)
-    client.send_message(chat_id, text, keyboard)
-    return len(jobs)
+    left = sum(job["status"] == "nueva" for job in jobs)
+    title = (f"🗂 <b>Pending</b> · {left} not reviewed{bar} (last {cfg['pending_days']} days)"
+             + (f" · page {page}/{pages}" if pages > 1 else ""))
+    text, keyboard, _ = render(jobs[(page - 1) * PENDING_PAGE: page * PENDING_PAGE], roles, title)
+    nav = [{"text": label, "callback_data": f"pg:pend:{p}:{opened}"}
+           for label, p in (("◀️ Previous", page - 1), ("Next ▶️", page + 1)) if 1 <= p <= pages]
+    return text, keyboard + ([nav] if nav else [])
 
 
 SENT = """

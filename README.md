@@ -462,7 +462,7 @@ changing the profile rescores everything. Without a profile, the digest works by
 - **Tracker (`tracker.py`):** each offer has a fixed number `#N` and a status: new → preparing → applied → interview →
   offer / rejected, plus discarded and archived. Notes with a date, and `/followup` for applications older than 7 days
   without an answer. The database and the API store the statuses in Spanish (`nueva`, `postulada`…).
-- **✅ / ❌ buttons** on each offer: applied or discarded (with undo).
+- **✅ / ❌ buttons** on each offer: applied or discarded (with undo). `/pending` shows them 5 at a time, with ◀️ ▶️.
 - **Commands.** The "/" menu shows `/pending`, `/show N`, `/similar N`, `/followup`, `/applied` (what you applied to, with
   its skills ✅/❌), `/form URL`, `/cv`, `/update`, `/companies`, `/families`, `/language` and `/help`. These work too:
   `/today` (digest now), `/all` (history, paged), `/search text`, `/apply N [note]`, `/preparing`, `/interview`, `/offer`,

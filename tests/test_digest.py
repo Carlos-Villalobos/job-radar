@@ -93,3 +93,26 @@ def test_entry_formato_nuevo():
     assert digest.entry(job) == ('🟢 <b>8</b> #3 <b><a href="https://x/1">Data &amp; AI Intern</a></b>\n'
                                  "🏢 HP · 📍 Sant Cugat del Vallès · 🏠 hybrid")
     assert digest._place("Spain") == "Spain"
+
+
+def test_pending_pages_of_five_do_not_move_when_marking(tmp_path):
+    conn = make_db(tmp_path, [job(f"QA Engineer {c}", n=i) for i, c in enumerate("ABCDEFGHIJKL")])
+    client = FakeClient()
+    digest.send_pending(conn, client, 42, CFG)
+    first = client.sent[0]
+    numbers = lambda keyboard: [row[0]["callback_data"].split(":")[-1] for row in keyboard if row[0]["callback_data"].startswith("st:")]
+    assert "12 not reviewed" in first["text"] and "page 1/3" in first["text"]
+    assert len(numbers(first["keyboard"])) == 5 and [b["text"] for b in first["keyboard"][-1]] == ["Next ▶️"]
+    _, name, page, opened = first["keyboard"][-1][0]["callback_data"].split(":")
+    assert (name, page) == ("pend", "2")
+    tracker.set_status(conn, numbers(first["keyboard"])[0], "descartada")                  # marked on page 1…
+    store.save(conn, [job("QA Engineer NEW", n=99)], "test")                               # …and a new one arrives
+    radar.build(conn)
+    pages = [digest.render_pending(conn, p, int(opened), CFG) for p in (1, 2, 3)]
+    assert [len(numbers(k)) for _, k in pages] == [5, 5, 2]
+    assert len({n for _, k in pages for n in numbers(k)}) == 12 and not any("NEW" in t for t, _ in pages)   # none skipped
+    assert "undo" in str(pages[0][1]) and "11 not reviewed" in pages[0][0]
+    assert [b["text"] for b in pages[2][1][-1]] == ["◀️ Previous"]
+    assert all(len(b["callback_data"].encode()) <= 64 for _, k in pages for row in k for b in row)
+    digest.send_pending(conn, client, 42, CFG)                                             # opened again: up to date
+    assert "12 not reviewed" in client.sent[1]["text"] and "undo" not in str(client.sent[1]["keyboard"])

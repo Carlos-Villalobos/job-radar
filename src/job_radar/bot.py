@@ -789,10 +789,11 @@ def _on_form_button(query: dict, rest: str, client, chat_id, connect) -> None:
 
 
 def _on_page(query: dict, rest: str, client, chat_id, connect) -> None:
-    """◀️ ▶️ of /all, /applied and the searches: rewrites the same message with the other page."""
+    """◀️ ▶️ of /all, /applied, /pending and the searches: rewrites the same message with the other page."""
     name, _, page = rest.partition(":")
-    page, _, q = page.partition(":")                # pg:vac:2:hp → the search goes after the page
+    page, _, q = page.partition(":")                # pg:vac:2:hp → the search goes after the page (/pending: when it was opened)
     renderers = {"todas": digest.render_sent, "postuladas": render_applied,
+                 "pend": lambda conn, p: digest.render_pending(conn, p, int(q) if q.isdigit() else None),
                  "vac": lambda conn, p: render_search(conn, q, p) or ("I found no jobs.", [])}
     if name not in renderers or not page.isdigit():
         client.answer_callback(query["id"], "Invalid button")
