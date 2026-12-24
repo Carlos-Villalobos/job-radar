@@ -54,7 +54,7 @@ def test_daily_sends_once_and_marks(tmp_path):
     assert "QA Engineer" in message["text"] and "&amp;b=2" in message["text"]       # URL escaped in HTML
     assert all(len(b["callback_data"].encode()) <= 64 for row in message["keyboard"] for b in row)
     second = digest.send_daily(conn, client, 42, cfg=CFG)                         # nothing new
-    assert second["sent"] == 0 and "no new offers" in client.sent[1]["text"]
+    assert second["sent"] == 0 and "no new offers · 2 pending" in client.sent[1]["text"]   # sent, not reviewed
 
 
 def test_dry_run_does_not_mark(tmp_path):

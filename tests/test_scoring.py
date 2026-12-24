@@ -85,7 +85,7 @@ def test_digest_only_sends_offers_above_threshold(tmp_path, profile):
     conn = make_db(tmp_path)
     result = digest.send_daily(conn, None, None, dry_run=True)
     assert result["sent"] == 1 and "QA Automation Engineer" in result["message"]
-    assert "🟢 <b>9</b>" in result["message"] and "with score ≥ 5" in result["message"]
+    assert "🟢 <b>9</b>" in result["message"] and "· 1 offer ≥ 5 · 1 pending" in result["message"]
     assert "🟢 <b>9</b> #" in result["message"]
 
 

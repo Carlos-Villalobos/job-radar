@@ -181,9 +181,10 @@ def send_daily(conn, client, chat_id, cfg: dict | None = None, dry_run: bool = F
     today = datetime.now(MADRID).strftime("%d/%m")
     if not jobs and not cfg["send_when_empty"]:
         return {"sent": 0, "waiting": 0, "message": None}
-    bar = f" with score ≥ {min_score}" if min_score is not None else ""
-    title = (f"📬 <b>job-radar</b> · {today} · {len(candidates)} new{bar}"
-             if jobs else f"📭 <b>job-radar</b> · {today} · no new offers{bar}")
+    left = len(select(conn, cfg, roles, cfg["pending_days"], include_sent=True, min_score=min_score))   # as in /pending
+    bar = f" ≥ {min_score}" if min_score is not None else ""
+    count = f"{len(candidates)} offer{'s' if len(candidates) != 1 else ''}{bar}" if jobs else "no new offers"
+    title = f"{'📬' if jobs else '📭'} <b>job-radar</b> · {today} · {count} · {left} pending"
     footer = tracker_footer(conn)
     text, keyboard, jobs = render(jobs, roles, title, footer)
     waiting = len(candidates) - len(jobs)
