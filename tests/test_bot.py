@@ -247,7 +247,9 @@ def test_search_by_name_and_similar(tmp_path):
     found = client.sent[-1]["text"]
     assert "Automatización de pruebas QA" in found and "QA Automation Engineer" in found and "Sales" not in found
     assert found.index("Automatización de pruebas") < found.index("QA Automation Engineer")   # 2 words before 1
+    bot.handle_update(text(f"/apply {n_qa}"), client, CHAT, connect)
     bot.handle_update(text("/search deloitte"), client, CHAT, connect)
+    assert "✅ applied" in client.sent[-1]["text"] and "🆕 pending" in client.sent[-1]["text"]
     assert "Data Engineer" in client.sent[-1]["text"] and "QA Automation Engineer" in client.sent[-1]["text"]
     bot.handle_update(text("/search cobol mainframe"), client, CHAT, connect)
     assert "I found no jobs" in client.sent[-1]["text"]

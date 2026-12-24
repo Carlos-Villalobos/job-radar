@@ -41,7 +41,9 @@ def test_empresa_live_marks_known(db, monkeypatch):
     monkeypatch.setattr(api.ats, "fetch", lambda cfg: (found, {}))
     result = api.empresa("hp", "qa")
     assert [o["ya_guardada_como"] for o in result["ofertas"]] == [1]
-    assert result["ofertas"][0]["texto"] == '#1 <b><a href="https://example.com/1">QA Engineer</a></b>\n🏢 HP · 📍 Madrid'
+    assert result["ofertas"][0]["texto"] == ('#1 <b><a href="https://example.com/1">QA Engineer</a></b>\n'
+                                             "🏢 HP · 📍 Madrid · 🏠 NA · 🆕 pending")
+    assert api.empresa("hp", "data")["ofertas"][0]["texto"].endswith("🏠 NA")      # not saved yet: no status
     assert "error" in api.empresa("Nadie")
 
 
@@ -90,7 +92,7 @@ def test_lists_carry_the_digest_text(db):
     job = full.execute(api.TEXT_SQL, [[1]])
     row = dict(zip([c[0] for c in job.description], job.fetchone()))
     full.close()
-    assert found["texto"] == digest.entry(row)
+    assert found["texto"] == digest.entry(row, status=True) and "🆕 pending" in found["texto"]
 
 
 def test_describe_workday_url(monkeypatch):

@@ -51,15 +51,15 @@ def _with_db(fn):
 
 TEXT_SQL = """
 SELECT j.id_hash, j.n, j.title, j.company, j.location, j.work_mode, j.schedule, j.weekly_hours,
-       j.salary_min, j.salary_max, j.salary_currency, j.salary_period, j.url, s.score, s.notes
+       j.salary_min, j.salary_max, j.salary_currency, j.salary_period, j.url, j.status, s.score, s.notes
 FROM jobs j LEFT JOIN job_scores s USING (id_hash) WHERE j.n IN (SELECT unnest(?::BIGINT[]))"""
 
 
 def _with_text(conn, jobs: list[dict]) -> list[dict]:
-    """Adds `texto`: the offer written exactly as in the digest (HTML), for the agent to copy as is."""
+    """Adds `texto`: the offer written as in the digest (HTML) plus its status, for the agent to copy as is."""
     cursor = conn.execute(TEXT_SQL, [[j["n"] for j in jobs]])
     columns = [c[0] for c in cursor.description]
-    texts = {row[1]: digest.entry(dict(zip(columns, row))) for row in cursor.fetchall()}
+    texts = {row[1]: digest.entry(dict(zip(columns, row)), status=True) for row in cursor.fetchall()}
     return [{**j, "texto": texts.get(j["n"], "")} for j in jobs]
 
 
@@ -118,11 +118,12 @@ def empresa(nombre: str, q: str = "", todo: bool = False) -> dict:
     jobs, errors = ats.fetch({**config, "companies": companies})
     words = q.lower().split()
     jobs = [j for j in jobs if all(w in j.title.lower() for w in words)][:20]
-    known = dict(_with_db(lambda conn: conn.execute(
-        "SELECT url, n FROM jobs WHERE url IN (SELECT unnest(?::VARCHAR[]))", [[j.url for j in jobs]]).fetchall()))
+    known = {url: (n, status) for url, n, status in _with_db(lambda conn: conn.execute(
+        "SELECT url, n, status FROM jobs WHERE url IN (SELECT unnest(?::VARCHAR[]))", [[j.url for j in jobs]]).fetchall())}
     return {"ofertas": [{"title": j.title, "company": j.company, "location": j.location, "url": j.url,
-                         "ya_guardada_como": known.get(j.url),
-                         "texto": digest.entry({**asdict(j), "n": known.get(j.url), "score": None})}
+                         "ya_guardada_como": known.get(j.url, (None, None))[0],
+                         "texto": digest.entry({**asdict(j), "score": None,
+                                                **dict(zip(("n", "status"), known.get(j.url, (None, None))))}, status=True)}
                         for j in jobs], "errores": errors}
 
 

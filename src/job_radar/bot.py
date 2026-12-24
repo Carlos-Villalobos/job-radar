@@ -259,8 +259,8 @@ def _tracker(conn, client, chat_id, arg, command):
 
 
 def _results(jobs: list[dict], title: str) -> tuple[str, list]:
-    """Same 2-line format as the digest, with its buttons."""
-    text = title + "\n\n" + "\n".join(digest.entry(job) for job in jobs)
+    """Same 2-line format as the digest plus the status, with its buttons."""
+    text = title + "\n\n" + "\n".join(digest.entry(job, status=True) for job in jobs)
     return text[:digest.MAX_CHARS], [digest.status_row(job["n"], job["id_hash"], job["status"]) for job in jobs]
 
 

@@ -91,7 +91,11 @@ def test_entry_formato_nuevo():
            "salary_min": None, "salary_max": None, "salary_currency": None, "salary_period": None,
            "source": "linkedin_email", "notes": ["Tienes: python"]}
     assert digest.entry(job) == ('🟢 <b>8</b> #3 <b><a href="https://x/1">Data &amp; AI Intern</a></b>\n'
-                                 "🏢 HP · 📍 Sant Cugat del Vallès · 🏠 hybrid")
+                                 "🏢 HP · 📍 Sant Cugat del Vallès · 🏠 H")
+    assert digest.entry({**job, "status": "postulada"}, status=True).endswith("Vallès · 🏠 H · ✅ applied")
+    assert digest.entry({**job, "status": "nueva", "work_mode": "unknown"}, status=True).endswith("🏠 NA · 🆕 pending")
+    assert "NA" not in digest.entry({**job, "work_mode": "unknown"}) and "pending" not in digest.entry({**job, "status": "nueva"})
+    assert digest.entry({**job, "status": None}, status=True).endswith("🏠 H")           # live offer, not saved yet
     assert digest._place("Spain") == "Spain"
 
 

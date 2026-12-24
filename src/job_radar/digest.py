@@ -23,7 +23,7 @@ MADRID = ZoneInfo("Europe/Madrid")
 MAX_CHARS = 4000            # Telegram cuts at 4096
 DEFAULTS = {"max_items": 15, "max_age_days": 3, "pending_days": 7, "follow_up_days": 7, "send_when_empty": True,
             "exclude_locations": [], "exclude_titles": [], "hide_full_time": False}
-MODE = {"remote": "remote", "hybrid": "hybrid", "onsite": "on-site"}
+MODE = {"remote": "R", "hybrid": "H", "onsite": "OS"}      # NA: the offer does not say (searches only)
 PERIOD = {"year": "year", "month": "month", "week": "week", "day": "day", "hour": "h"}
 PAGE_SIZE = 10      # offers per page in /all
 PENDING_PAGE = 5    # and in /pending
@@ -99,9 +99,11 @@ def _place(location: str) -> str:
     return ", ".join(parts[:2]) or ("Spain" if location else "")
 
 
-def _details(job: dict) -> str:
+def _details(job: dict, status: bool = False) -> str:
     parts = [f"🏢 {job['company']}" if job["company"] else "", f"📍 {_place(job['location'])}" if job["location"] else ""]
-    parts.append(f"🏠 {MODE[job['work_mode']]}" if job["work_mode"] in MODE else "")
+    parts.append(f"🏠 {MODE.get(job['work_mode'], 'NA')}" if status or job["work_mode"] in MODE else "")
+    if status and (s := job.get("status")):
+        parts.append(f"{tracker.ICON[s]} {'pending' if s == 'nueva' else tracker.LABELS[s]}")
     if job["schedule"] == "part_time":
         parts.append(f"⏱ part-time ({job['weekly_hours']} h)" if job["weekly_hours"] else "⏱ part-time")
     elif job["schedule"] == "full_time":
@@ -124,15 +126,16 @@ def status_row(n, id_hash: str, status: str) -> list[dict]:
     return [{"text": f"{tracker.ICON[status]} #{n} {tracker.LABELS[status]} · undo", "callback_data": f"st:nueva:{id_hash}"}]
 
 
-def entry(job: dict) -> str:
+def entry(job: dict, status: bool = False) -> str:
     """An offer in 2 lines, as in the digest (HTML): score, number and title · company and place.
-    The API uses it too, so the n8n agent shows it the same way. Without `n` or score, they are left out."""
+    The API uses it too, so the n8n agent shows it the same way. Without `n` or score, they are left out.
+    `status`: also the status and an unknown work mode (searches; in the digest almost everything is new)."""
     head = [f"<b><a href=\"{html.escape(job['url'], quote=True)}\">{html.escape(job['title'])}</a></b>"]
     if job.get("n"):
         head.insert(0, f"#{job['n']}")
     if (score := job.get("score")) is not None:
         head.insert(0, f"{'🟢' if score >= 8 else '🟡' if score >= 5 else '⚪'} <b>{score}</b>")
-    return "\n".join(line for line in (" ".join(head), _details(job)) if line)
+    return "\n".join(line for line in (" ".join(head), _details(job, status)) if line)
 
 
 def render(jobs: list[dict], roles: list[Role], title: str, footer: str = "") -> tuple[str, list, list[dict]]:
