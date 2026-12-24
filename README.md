@@ -206,7 +206,7 @@ Write `/help` to your bot: if it answers, it is ready. Go to [First steps in the
 | Is the bot alive? | `systemctl status job-radar-bot` |
 | Logs | `journalctl -u job-radar-bot -n 50 --no-pager` (or `job-radar-ingest`, `job-radar-digest`) |
 | Next runs | `systemctl list-timers 'job-radar-*'` |
-| Update the code | `cd ~/job-radar && git pull && uv pip install --python .venv/bin/python -e ".[dev]" && sudo systemctl restart job-radar-bot` |
+| Update the code | `cd ~/job-radar && git pull && uv pip install --python .venv/bin/python -e ".[dev]" && .venv/bin/playwright install chromium && sudo systemctl restart job-radar-bot` |
 | Change the schedule or time zone | edit `OnCalendar` in `deploy/systemd/*.timer` (Madrid time by default) and run `./scripts/install_systemd.sh` again |
 | Remove everything | `./scripts/install_systemd.sh uninstall` |
 | Move to another machine | copy `data/`, `.env` and `config/` (your companies, families and profile); reinstall the rest with these steps |

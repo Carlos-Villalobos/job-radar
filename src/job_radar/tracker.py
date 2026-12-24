@@ -99,29 +99,36 @@ def _words(text: str) -> list[str]:
     return [w for w in re.findall(r"[a-z0-9#+.]+", folded) if len(w) > 1 and w not in STOPWORDS][:8]
 
 
+# in_name: words in the title or company · matched: words there or, as whole words, in the description
 SEARCH = """
 SELECT * FROM (
     SELECT j.id_hash, j.n, j.title, j.company, j.location, j.work_mode, j.schedule, j.weekly_hours,
            j.salary_min, j.salary_max, j.salary_currency, j.salary_period, j.url, j.status, s.score,
-           len(list_filter(?::VARCHAR[], lambda w: contains(strip_accents(lower(j.title || ' ' || coalesce(j.company, ''))), w)))
-               AS matched,
-           jaro_winkler_similarity(strip_accents(lower(j.title)), ?) AS similarity
-    FROM jobs j LEFT JOIN job_scores s USING (id_hash)
-    WHERE j.id_hash <> ?)
-WHERE matched >= ? OR similarity >= 0.9
-ORDER BY matched DESC, {order}, n DESC
-LIMIT ?
+           len(list_filter($words::VARCHAR[], lambda w: contains(j.name, w))) AS in_name,
+           len(list_filter(range(1, len($words::VARCHAR[]) + 1), lambda i: contains(j.name, ($words::VARCHAR[])[i])
+               OR regexp_matches(j.body, ($patterns::VARCHAR[])[i]))) AS matched,
+           jaro_winkler_similarity(strip_accents(lower(j.title)), $text) AS similarity
+    FROM (SELECT *, strip_accents(lower(title || ' ' || coalesce(company, ''))) AS name,
+                 strip_accents(lower(coalesce(description, ''))) AS body FROM jobs) j
+    LEFT JOIN job_scores s USING (id_hash)
+    WHERE j.id_hash <> $exclude)
+WHERE in_name >= $min_matched OR matched = len($words::VARCHAR[]) OR similarity >= 0.9
+ORDER BY matched DESC, in_name DESC, {order}, n DESC
+LIMIT $limit
 """
 
 
 def search(conn, query: str, limit: int = 10, exclude: str = "", min_matched: int = 1,
-           order: str = "score DESC NULLS LAST, similarity DESC") -> list[dict]:
-    """Jobs by name or company: first those matching more words of the search, then the best scores and, when
-    tied, the most similar titles (Jaro-Winkler similarity, in case it is spelled differently)."""
+           order: str = "score DESC NULLS LAST, similarity DESC", descriptions: bool = True) -> list[dict]:
+    """Jobs by name, company or description: first those matching more words of the search, then those with them in
+    the name, then the best scores and, when tied, the most similar titles (Jaro-Winkler similarity, in case it is
+    spelled differently). The description only brings in a job when every word of the search is found."""
     words = _words(query)
     if not words:
         return []
-    cursor = conn.execute(SEARCH.format(order=order), [words, " ".join(words), exclude, min_matched, limit])
+    patterns = [rf"(^|[^a-z0-9]){re.escape(w)}($|[^a-z0-9])" for w in words] if descriptions else []
+    cursor = conn.execute(SEARCH.format(order=order), {"words": words, "patterns": patterns, "text": " ".join(words),
+                                                       "exclude": exclude, "min_matched": min_matched, "limit": limit})
     return [dict(zip([c[0] for c in cursor.description], row)) for row in cursor.fetchall()]
 
 
@@ -132,7 +139,7 @@ def similar(conn, n: int, limit: int = 10) -> tuple[dict | None, list[dict]]:
         return None, []
     words = _words(job["title"])
     return job, search(conn, job["title"], limit, exclude=job["id_hash"], min_matched=max(1, (len(words) + 1) // 2),
-                       order="similarity DESC, score DESC NULLS LAST")      # similarity rules here, not the score
+                       order="similarity DESC, score DESC NULLS LAST", descriptions=False)      # similarity rules here
 
 
 APPLIED = ("postulada", "entrevista", "oferta", "rechazada")   # you applied (and what came after)

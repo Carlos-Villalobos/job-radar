@@ -6,7 +6,7 @@ firewall; only n8n has to reach it (Docker, through host.docker.internal).
   Paths and fields are in Spanish; statuses are accepted in English too.
   Lists carry `texto` in each offer: the offer written as in the digest (HTML), to be shown as is.
 
-  GET  /buscar?q=qa automation&min=6  your database, by name or company (min: minimum score, optional)
+  GET  /buscar?q=qa automation&min=6  your database, by name, company or description (min: minimum score, optional)
   GET  /oferta?n=945 (or /oferta/945) one offer: score, notes, skills and description (if a Workday/Eightfold one
                                       lacks it, it is requested right then)
   GET  /cv?lang=es (or en)            your CV as text, in that language (to adapt it to an offer)

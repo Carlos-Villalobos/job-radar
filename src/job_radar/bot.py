@@ -268,7 +268,7 @@ SEARCH_PAGE, SEARCH_MAX = 10, 50
 
 
 def render_search(conn, q: str, page: int = 1) -> tuple[str, list] | None:
-    """Search by name or company, 10 per page with ◀️ ▶️ (up to 50). None if there is nothing."""
+    """Search by name, company or description, 10 per page with ◀️ ▶️ (up to 50). None if there is nothing."""
     jobs = tracker.search(conn, q, limit=SEARCH_MAX)
     if not jobs:
         return None

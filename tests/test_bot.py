@@ -309,6 +309,27 @@ def test_run_renews_connection_after_three_failures(monkeypatch, capsys):
     assert client.resets == 1 and "Telegram connection renewed" in out and "✓ /help handled" in out
 
 
+def test_search_also_reads_descriptions(tmp_path):
+    conn = store.connect(tmp_path / "jobs.duckdb")
+    offers = [("SDET", "Tests with Playwright and C++, contact by email"), ("Playwright Tester", ""),
+              ("QA Engineer", "Selenium"), ("QA Lead", "Playwright"), ("Java Developer", "Some developer tasks")]
+    store.save(conn, [build_job(title=title, company="Acme", location="Madrid", description=description, url=f"https://e.com/{i}",
+                                source="greenhouse", source_id=str(i), complete=True)
+                      for i, (title, description) in enumerate(offers)], "t")
+    radar.build(conn)
+
+    def titles(q):
+        return [j["title"] for j in tracker.search(conn, q)]
+    found = titles("playwright")
+    assert found[0] == "Playwright Tester" and set(found[1:]) == {"SDET", "QA Lead"}     # the name goes first
+    assert titles("qa playwright")[0] == "QA Lead" and "SDET" not in titles("qa playwright")
+    assert titles("ai") == []                                                           # not inside "email"
+    assert "SDET" not in titles("playwright cobol")                                     # every word is needed
+    assert titles("c++") == ["SDET"]                                                    # regex characters are escaped
+    n = next(j["n"] for j in tracker.search(conn, "playwright tester"))
+    assert tracker.similar(conn, n)[1] == []                                            # /similar only compares names
+
+
 def test_free_text_number_shows_offer(monkeypatch):
     calls = []
     monkeypatch.setattr(bot, "_show", lambda conn, client, chat_id, arg, command: calls.append(arg))
