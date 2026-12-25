@@ -1,6 +1,6 @@
 from email.message import EmailMessage
 
-from job_radar import store
+from job_radar import radar, store, tracker
 from job_radar.normalize import build_job
 from job_radar.sources.linkedin_email import parse_message
 
@@ -86,3 +86,31 @@ def test_company_alumni_noise_and_same_url_is_same_job(tmp_path):
     summary = store.save(conn, renamed, "linkedin_email")  # same URL, different title
     assert summary["inserted"] == 0
     assert conn.execute("SELECT count(*), count(DISTINCT url) FROM jobs").fetchone() == (2, 2)
+
+
+def test_salary_line_does_not_shift_the_fields():
+    body = "Python Developer\nOrbitant\nSpain\n€35K-€53K / year\nEasy Apply\nView job: https://www.linkedin.com/comm/jobs/view/4300000003/\n"
+    job = parse_message(_message(body))[0]
+    assert (job.title, job.company, job.location) == ("Python Developer", "Orbitant", "Spain")
+    assert (job.salary_min, job.salary_max, job.salary_period) == (35000, 53000, "year")
+
+
+def test_archive_closed_and_back(tmp_path):
+    def offer(n, source="greenhouse", company="acme"):
+        return build_job(title=f"QA {n}", company="Acme", location="Madrid", description="Python", source=source,
+                         source_id=f"{company}:{n}", url=f"https://x.test/{n}", complete=True)
+    conn = store.connect(tmp_path / "jobs.duckdb")
+    gone, marked, listed, board, failed = (offer(1), offer(2), offer(3), offer(4, "jobicy"), offer(5, "workday", "HP"))
+    store.save(conn, [gone, marked, listed, board, failed], "ats")
+    conn.execute("UPDATE jobs SET last_seen_at = last_seen_at - INTERVAL 5 DAY")
+    tracker.set_status(conn, marked.id_hash, "nueva")                    # you undid it: yours, never touched
+    read = [listed, offer(6, "workday", "HP")]
+    store.save(conn, read, "ats")
+    assert store.archive_closed(conn, read, {"HP (workday)": "incomplete read"}) == (1, 0)
+    assert conn.execute("SELECT title, status_at FROM jobs WHERE status = 'archivada'").fetchall() == [("QA 1", None)]
+    radar.build(conn)
+    assert b"QA 1" not in tracker.export_csv(conn)
+    store.save(conn, [gone], "ats")                                      # listed again
+    assert store.archive_closed(conn, [gone], {}) == (0, 1)
+    tracker.set_status(conn, gone.id_hash, "archivada")                  # archived by you: it stays so
+    assert store.archive_closed(conn, [gone], {}) == (0, 0)

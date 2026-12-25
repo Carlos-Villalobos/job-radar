@@ -81,10 +81,12 @@ def _notify(text: str) -> None:
 def _ingest(args) -> int:
     # First every source is read (network, minutes) and only then the database is opened: DuckDB allows a single
     # writer process, so the bot hardly ever finds it busy.
-    fetched = []
+    fetched, portals = [], None
     for name in (list(SOURCES) if args.source == "all" else [args.source]):
         try:
             jobs, partial = SOURCES[name](args)
+            if name == "ats":
+                portals = jobs, partial
             error = "; ".join(f"{k}: {v}" for k, v in partial.items()) or None
         except Exception as e:  # the run is recorded even if the source fails
             jobs, error = [], f"{type(e).__name__}: {e}"
@@ -96,6 +98,9 @@ def _ingest(args) -> int:
         failed = failed or (error is not None and not jobs)
         print(f"[{name}] read: {summary['fetched']} · unique in the batch: {summary['unique_in_batch']} · "
               f"new: {summary['inserted']} · already known: {summary['updated']}" + (f" · ⚠️ {error}" if error else ""))
+    if portals:
+        closed, back = store.archive_closed(conn, *portals)
+        print(f"[ats] no longer listed, archived: {closed} · listed again: {back}")
     try:
         r = radar.refresh(conn)
         print(f"[radar] offers: {r['jobs']} · on the radar: {r['in_radar']} · with skills: {r['with_skills']} · "

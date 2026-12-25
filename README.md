@@ -464,11 +464,17 @@ changing the profile rescores everything. Without a profile, the digest works by
   offer / rejected, plus discarded and archived. Notes with a date, and `/followup` for applications older than 7 days
   without an answer. The database and the API store the statuses in Spanish (`nueva`, `postulada`…).
 - **✅ / ❌ buttons** on each offer: applied or discarded (with undo). `/pending` shows them 5 at a time, with ◀️ ▶️.
+- **`🟡 6*` · `📍 Madrid?` · `📅 05/12`**: the offer has no description (LinkedIn alerts), so its score and city come only
+  from the email of that day. Open the ad before deciding. At equal score, those with a description go first.
+- **Closed offers.** An offer its company portal has not listed for 3 days is archived on its own, and comes back if it is
+  listed again. LinkedIn cannot be checked (it forbids automated reading): its alerts leave `/pending` after 30 days, but
+  stay in `/search`. The ones you marked, annotated or completed are never touched.
 - **Commands.** The "/" menu shows `/pending`, `/show N`, `/similar N`, `/followup`, `/applied` (what you applied to, with
   its skills ✅/❌), `/form URL`, `/cv`, `/update`, `/companies`, `/families`, `/language` and `/help`. These work too:
   `/today` (digest now), `/all` (history, paged), `/search text`, `/apply N [note]`, `/preparing`, `/interview`, `/offer`,
   `/rejected`, `/discard`, `/archive`, `/new` (undo), `/note N text`, `/status`, `/tracker` (CSV) and `/radar [family]`.
-  A message with a link saves that offer (source `manual`), or completes it if it had no description.
+  A message with a link saves that offer (source `manual`), or completes it if it had no description. Paste the whole LinkedIn
+  ad below its link (company, title, "place · 2 weeks ago" line and text) and its title and city are updated too.
 - **Long polling**, no webhook: the server opens no inbound ports. The logic (`bot.handle_update`) does not depend on the
   transport (`telegram.py`), so it is tested with a fake client.
 - **It only answers `TELEGRAM_CHAT_ID`.** The token never appears in logs or errors.

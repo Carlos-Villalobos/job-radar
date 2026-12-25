@@ -28,9 +28,14 @@ PERIOD = {"year": "year", "month": "month", "week": "week", "day": "day", "hour"
 PAGE_SIZE = 10      # offers per page in /all
 PENDING_PAGE = 5    # and in /pending
 
-CANDIDATES = """
+# LinkedIn alerts have no description and nobody says when they close: after 30 days they leave /pending (not /search).
+# Never those you marked, annotated or completed.
+OLD_ALERT = """(j.source = 'linkedin_email' AND NOT j.complete AND j.status_at IS NULL AND coalesce(j.notes, '') = ''
+       AND NOT list_contains(j.sources, 'manual') AND j.ingested_at < now() - INTERVAL 30 DAY)"""
+
+CANDIDATES = f"""
 SELECT j.id_hash, j.n, j.title, j.company, j.location, j.work_mode, j.schedule, j.weekly_hours,
-       j.salary_min, j.salary_max, j.salary_currency, j.salary_period, j.url, j.status, r.role, s.score, s.notes
+       j.salary_min, j.salary_max, j.salary_currency, j.salary_period, j.url, j.status, j.complete, j.ingested_at, r.role, s.score, s.notes
 FROM jobs j
 JOIN job_roles r USING (id_hash)
 LEFT JOIN job_scores s USING (id_hash)
@@ -38,8 +43,9 @@ LEFT JOIN digest_items d USING (id_hash)
 WHERE (j.status = 'nueva' OR j.status_at >= to_timestamp(?))     -- ? = when the list was opened (pages of /pending)
   AND j.ingested_at BETWEEN to_timestamp(?) AND to_timestamp(?)
   AND (d.id_hash IS NULL OR ?)          -- ? = include those already sent (/pending)
+  AND NOT {OLD_ALERT}
   AND (CAST(? AS INTEGER) IS NULL AND r.role <> 'other' OR s.score >= CAST(? AS INTEGER))   -- no profile: by family
-ORDER BY s.score DESC NULLS LAST, j.ingested_at DESC, j.title
+ORDER BY s.score DESC NULLS LAST, j.complete DESC, j.ingested_at DESC, j.title
 """
 
 
@@ -100,8 +106,15 @@ def _place(location: str) -> str:
     return ", ".join(parts[:2]) or ("Spain" if location else "")
 
 
+def _unconfirmed(job: dict) -> bool:
+    """Without a description, the score and the city come only from the alert email: the ad may say something else."""
+    return job.get("complete") is False
+
+
 def _details(job: dict, status: bool = False) -> str:
-    parts = [f"🏢 {job['company']}" if job["company"] else "", f"📍 {_place(job['location'])}" if job["location"] else ""]
+    unsure = _unconfirmed(job)
+    parts = [f"🏢 {job['company']}" if job["company"] else "",
+             f"📍 {_place(job['location'])}{'?' if unsure else ''}" if job["location"] else ""]
     parts.append(f"🏠 {MODE.get(job['work_mode'], 'NA')}" if status or job["work_mode"] in MODE else "")
     if status and (s := job.get("status")):
         parts.append(f"{tracker.ICON[s]} {'pending' if s == 'nueva' else tracker.LABELS[s]}")
@@ -112,6 +125,8 @@ def _details(job: dict, status: bool = False) -> str:
     if job["salary_min"]:
         high = f"–{job['salary_max']:,.0f}" if job["salary_max"] and job["salary_max"] != job["salary_min"] else ""
         parts.append(f"💶 {job['salary_min']:,.0f}{high} {job['salary_currency'] or ''}/{PERIOD.get(job['salary_period'], job['salary_period'] or '')}")
+    if unsure and job.get("ingested_at"):
+        parts.append(f"📅 {job['ingested_at'].astimezone(MADRID):%d/%m}")
     return " · ".join(html.escape(p) for p in parts if p)
 
 
@@ -130,12 +145,13 @@ def status_row(n, id_hash: str, status: str) -> list[dict]:
 def entry(job: dict, status: bool = False) -> str:
     """An offer in 2 lines, as in the digest (HTML): score, number and title · company and place.
     The API uses it too, so the n8n agent shows it the same way. Without `n` or score, they are left out.
-    `status`: also the status and an unknown work mode (searches; in the digest almost everything is new)."""
+    `status`: also the status and an unknown work mode (searches; in the digest almost everything is new).
+    Without a description: `6*`, `Madrid?` and the day it arrived."""
     head = [f"<b><a href=\"{html.escape(job['url'], quote=True)}\">{html.escape(job['title'])}</a></b>"]
     if job.get("n"):
         head.insert(0, f"#{job['n']}")
     if (score := job.get("score")) is not None:
-        head.insert(0, f"{'🟢' if score >= 8 else '🟡' if score >= 5 else '⚪'} <b>{score}</b>")
+        head.insert(0, f"{'🟢' if score >= 8 else '🟡' if score >= 5 else '⚪'} <b>{score}</b>{'*' if _unconfirmed(job) else ''}")
     return "\n".join(line for line in (" ".join(head), _details(job, status)) if line)
 
 
@@ -264,7 +280,7 @@ def render_pending(conn, page: int = 1, opened: int | None = None, cfg: dict | N
 
 SENT = """
 SELECT j.id_hash, j.n, j.title, j.company, j.location, j.work_mode, j.schedule, j.weekly_hours,
-       j.salary_min, j.salary_max, j.salary_currency, j.salary_period, j.url, j.status, d.sent_at
+       j.salary_min, j.salary_max, j.salary_currency, j.salary_period, j.url, j.status, j.complete, j.ingested_at, d.sent_at
 FROM digest_items d JOIN jobs j USING (id_hash)
 ORDER BY d.sent_at DESC, j.title
 LIMIT ? OFFSET ?

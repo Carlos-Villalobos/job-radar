@@ -73,7 +73,8 @@ SELECT {", ".join(COLUMNS)}, ingested_at, [source] FROM batch
 ON CONFLICT (id_hash) DO UPDATE SET
     last_seen_at = excluded.ingested_at,
     -- the same source provides its latest location (e.g. if the way it is read improved)
-    location = CASE WHEN excluded.source = jobs.source AND excluded.location <> '' THEN excluded.location
+    location = CASE WHEN excluded.source = jobs.source AND excluded.location <> ''
+                         AND NOT list_contains(jobs.sources, 'manual') THEN excluded.location   -- not if you pasted the ad
                     ELSE jobs.location END,
     -- the company moved to another portal (HP, 2026-12: Workday -> Eightfold): the new link wins
     url = CASE WHEN jobs.source = 'workday' AND excluded.source = 'eightfold' THEN excluded.url ELSE jobs.url END,
@@ -167,9 +168,30 @@ def _load_batch(conn, rows: list[dict]) -> None:
     conn.executemany(f"INSERT INTO batch VALUES ({placeholders})", [[r[c] for c in COLUMNS] for r in rows])
 
 
+CLOSED_DAYS = 3
+# Portals that list every open job (not boards or feeds, which only show the latest)
+PORTALS = ("greenhouse", "lever", "ashby", "recruitee", "pinpoint", "workday", "eightfold", "amazon", "oracle", "sitemap", "manfred")
+
+
+def archive_closed(conn, jobs: list[Job], errors: dict[str, str]) -> tuple[int, int]:
+    """After reading the portals (`jobs`, `errors` from ats.fetch): archives the new offers their portal has not listed for
+    CLOSED_DAYS days, and brings back those listed again. Only portals read in full in this run, and never the ones you
+    marked, annotated or added. status_at stays empty: that tells them from the ones you archive. (archived, back)"""
+    read = {(j.source, j.source_id.split(":")[0]) for j in jobs if j.source in PORTALS}
+    read = [f"{source}:{name}" for source, name in read if name not in errors and f"{name} ({source})" not in errors]
+    back = conn.execute("""UPDATE jobs SET status = 'nueva' WHERE status = 'archivada' AND status_at IS NULL
+                           AND last_seen_at >= now() - to_days(?) RETURNING n""", [CLOSED_DAYS]).fetchall()
+    closed = conn.execute("""
+        UPDATE jobs SET status = 'archivada'
+        WHERE status = 'nueva' AND status_at IS NULL AND coalesce(notes, '') = '' AND NOT list_contains(sources, 'manual')
+          AND source || ':' || split_part(source_id, ':', 1) IN (SELECT unnest(?::VARCHAR[]))
+          AND last_seen_at < now() - to_days(?) RETURNING n""", [read, CLOSED_DAYS]).fetchall()
+    return len(closed), len(back)
+
+
 STALE = """
 SELECT j.id_hash, j.n, s.score, j.title, j.company FROM jobs j JOIN job_scores s USING (id_hash)
-WHERE s.score < ? AND j.status = 'nueva' AND j.status_at IS NULL AND coalesce(j.notes, '') = ''
+WHERE s.score < ? AND j.status IN ('nueva', 'archivada') AND j.status_at IS NULL AND coalesce(j.notes, '') = ''
   AND NOT list_contains(j.sources, 'manual')
   -- counted from the last ingest, not from today: nothing goes stale while the machine is off
   AND j.last_seen_at < (SELECT max(run_at) FROM ingest_runs) - to_days(CAST(? AS INTEGER))

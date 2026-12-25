@@ -125,11 +125,11 @@ def salary(text: str) -> tuple[float | None, float | None, str | None, str | Non
 
 def build_job(*, title: str, company: str, location: str, description: str, source: str, source_id: str,
               url: str, complete: bool, posted_at=None, work_mode_hint: str | None = None,
-              schedule_hint: str | None = None) -> Job:
+              schedule_hint: str | None = None, salary_text: str = "") -> Job:
     """The *_hint values come from structured fields of the source (ATS) and take priority over the text."""
     text = " ".join([title, location, description])
     sched, hours = schedule(text)
-    smin, smax, cur, period = salary(" ".join([title, description]))
+    smin, smax, cur, period = salary(" ".join([salary_text, title, description]))
     mode = work_mode_hint if work_mode_hint in ("remote", "hybrid", "onsite") else \
         work_mode(title, location, description)
     return Job(

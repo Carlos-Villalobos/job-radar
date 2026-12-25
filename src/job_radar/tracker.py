@@ -78,7 +78,8 @@ def export_csv(conn) -> bytes:
     cursor = conn.execute(f"""
         SELECT {', '.join('r.role' if c == 'role' else f'j.{c}' for c in CSV_COLUMNS)}
         FROM jobs j LEFT JOIN job_roles r USING (id_hash)
-        WHERE j.status <> 'nueva' OR coalesce(j.notes, '') <> ''
+        WHERE (j.status <> 'nueva' AND NOT (j.status = 'archivada' AND j.status_at IS NULL))    -- not store.archive_closed's
+           OR coalesce(j.notes, '') <> ''
         ORDER BY j.status_at DESC NULLS LAST, j.n""")
     out = io.StringIO()
     writer = csv.writer(out)
@@ -103,7 +104,8 @@ def _words(text: str) -> list[str]:
 SEARCH = """
 SELECT * FROM (
     SELECT j.id_hash, j.n, j.title, j.company, j.location, j.work_mode, j.schedule, j.weekly_hours,
-           j.salary_min, j.salary_max, j.salary_currency, j.salary_period, j.url, j.status, s.score,
+           j.salary_min, j.salary_max, j.salary_currency, j.salary_period, j.url, j.status, j.complete, j.ingested_at,
+           s.score,
            len(list_filter($words::VARCHAR[], lambda w: contains(j.name, w))) AS in_name,
            len(list_filter(range(1, len($words::VARCHAR[]) + 1), lambda i: contains(j.name, ($words::VARCHAR[])[i])
                OR regexp_matches(j.body, ($patterns::VARCHAR[])[i]))) AS matched,

@@ -574,3 +574,26 @@ def test_in_a_group_it_ignores_other_bots_commands():
     for command in ("/trip", "/help"):
         bot.handle_update({"message": {"chat": {"id": -100}, "text": command}}, client, "-100", None)
     assert len(client.sent) == 1 and "job-radar" in client.sent[0]["text"]
+
+
+def test_pasted_linkedin_ad_updates_title_and_city(tmp_path):
+    from job_radar.sources import linkedin_email
+    connect = lambda wait=0: store.connect(tmp_path / "jobs.duckdb")
+    url = "https://www.linkedin.com/jobs/view/4497559335"
+    old = build_job(title="AI Platform Engineer - Python - Agent Reliability", company="ERNI", location="Madrid",
+                    description="", source=linkedin_email.SOURCE, source_id="4497559335", url=url, complete=False)
+    conn = connect()
+    store.save(conn, [old], linkedin_email.SOURCE)
+    n = conn.execute("SELECT n FROM jobs").fetchone()[0]
+    conn.close()
+    ad = ("ERNI\nShare\nShow more options\nAI Engineer - Python - Agentic AI\n"
+          "Barcelona, Catalonia, Spain · 2 weeks ago · 76 people clicked apply\nPromoted by hirer\nHybrid\nFull-time\nApply\n"
+          "About the job\n" + "Python, pytest and remote teams. " * 10)
+    client = FakeClient()
+    bot.handle_update(text(f"{url}\n{ad}"), client, CHAT, connect)
+    assert "Updated (Barcelona, Catalonia, Spain)" in client.sent[-1]["text"]
+    conn = connect()
+    store.save(conn, [old], linkedin_email.SOURCE)                       # the old alert is read again: it does not win
+    assert conn.execute("SELECT n, title, company, location, work_mode, schedule, complete, status FROM jobs").fetchall() == [
+        (n, "AI Engineer - Python - Agentic AI", "ERNI", "Barcelona, Catalonia, Spain", "hybrid", "full_time", True, "nueva")]
+    conn.close()

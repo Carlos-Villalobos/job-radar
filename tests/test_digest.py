@@ -138,3 +138,17 @@ def test_pending_keeps_old_offers_and_the_digest_counts_them(tmp_path):
     assert "2 not reviewed" in digest.render_pending(conn, cfg=CFG)[0]
     message = digest.send_daily(conn, None, None, cfg=CFG, dry_run=True)["message"]
     assert "1 offer · 2 pending" in message and "QA Tester" not in message      # the digest itself: only recent ones
+
+
+def test_offers_without_description_are_marked_last_and_leave_after_30_days(tmp_path):
+    def alert(n):
+        return build_job(title=f"QA Engineer {n}", company="Acme", location="Madrid", description="", source="linkedin_email",
+                         source_id=str(n), url=f"https://www.linkedin.com/jobs/view/{n}", complete=False)
+    conn = make_db(tmp_path, [job("QA Tester", n=1), alert(2), alert(3), alert(4)])
+    conn.execute("UPDATE jobs SET ingested_at = ingested_at - INTERVAL 40 DAY WHERE title IN ('QA Engineer 3', 'QA Engineer 4')")
+    tracker.add_note(conn, conn.execute("SELECT id_hash FROM jobs WHERE title = 'QA Engineer 4'").fetchone()[0], "call")
+    jobs = digest.select(conn, CFG, load_roles(), None, include_sent=True)
+    assert [j["title"] for j in jobs] == ["QA Tester", "QA Engineer 2", "QA Engineer 4"]
+    assert "📍 Madrid? · 📅 " in digest.entry(jobs[1]) and "<b>7</b>*" in digest.entry({**jobs[1], "score": 7})
+    assert "?" not in digest._details(jobs[0]) and "📅" not in digest._details(jobs[0])
+    assert len(tracker.search(conn, "qa engineer")) == 4                 # the search still finds them

@@ -687,9 +687,19 @@ def store_manual(conn, text: str) -> tuple[dict, str, bool]:
     existing = conn.execute("SELECT complete FROM jobs WHERE url = ?", [job.url]).fetchone()
     # Always saved: if it existed without a description and you pasted the text, the upsert completes it
     store.save(conn, [job], manual.SOURCE)
+    if existing and job.location:       # the ad as it is today: LinkedIn lets companies change the title and the place
+        conn.execute("""UPDATE jobs SET title = $title, location = $location,
+                               description = CASE WHEN $complete THEN $description ELSE description END,
+                               work_mode = CASE WHEN $mode = 'unknown' THEN work_mode ELSE $mode END,
+                               schedule = CASE WHEN $schedule = 'unknown' THEN schedule ELSE $schedule END
+                        WHERE url = $url""",
+                     {"title": job.title, "location": job.location, "complete": job.complete, "url": job.url,
+                      "description": job.description, "mode": job.work_mode, "schedule": job.schedule})
     radar.refresh(conn)
     if not existing:
         prefix = "📎 Saved"
+    elif job.location:
+        prefix = f"📎 Updated ({html.escape(job.location)})"
     elif job.complete and not existing[0]:
         prefix = "📎 Completed with your description"
     else:

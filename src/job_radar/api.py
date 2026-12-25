@@ -51,7 +51,8 @@ def _with_db(fn):
 
 TEXT_SQL = """
 SELECT j.id_hash, j.n, j.title, j.company, j.location, j.work_mode, j.schedule, j.weekly_hours,
-       j.salary_min, j.salary_max, j.salary_currency, j.salary_period, j.url, j.status, s.score, s.notes
+       j.salary_min, j.salary_max, j.salary_currency, j.salary_period, j.url, j.status, j.complete, j.ingested_at,
+       s.score, s.notes
 FROM jobs j LEFT JOIN job_scores s USING (id_hash) WHERE j.n IN (SELECT unnest(?::BIGINT[]))"""
 
 
@@ -89,10 +90,11 @@ def oferta(n: int) -> dict | None:
 
 def top(min_score: int) -> list[dict]:
     def run(conn):
-        cursor = conn.execute("""
+        cursor = conn.execute(f"""
             SELECT j.n, j.title, j.company, j.location, j.work_mode, s.score, j.status, j.url
             FROM jobs j JOIN job_scores s USING (id_hash)
-            WHERE j.status = 'nueva' AND s.score >= ? ORDER BY s.score DESC, j.n DESC LIMIT 15""", [min_score])
+            WHERE j.status = 'nueva' AND s.score >= ? AND NOT {digest.OLD_ALERT}
+            ORDER BY s.score DESC, j.complete DESC, j.n DESC LIMIT 15""", [min_score])
         return _with_text(conn, [dict(zip(FIELDS, row)) for row in cursor.fetchall()])
     return _with_db(run)
 
@@ -122,7 +124,8 @@ def empresa(nombre: str, q: str = "", todo: bool = False) -> dict:
         "SELECT url, n, status FROM jobs WHERE url IN (SELECT unnest(?::VARCHAR[]))", [[j.url for j in jobs]]).fetchall())}
     return {"ofertas": [{"title": j.title, "company": j.company, "location": j.location, "url": j.url,
                          "ya_guardada_como": known.get(j.url, (None, None))[0],
-                         "texto": digest.entry({**asdict(j), "score": None,
+                         "texto": digest.entry({**asdict(j), "score": None, "complete": True,     # live: nothing to confirm
+                                               
                                                 **dict(zip(("n", "status"), known.get(j.url, (None, None))))}, status=True)}
                         for j in jobs], "errores": errors}
 

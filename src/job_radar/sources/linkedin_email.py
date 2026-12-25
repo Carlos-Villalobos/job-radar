@@ -20,6 +20,7 @@ SOURCE = "linkedin_email"
 SENDER = "linkedin.com"
 JOB_LINK = re.compile(r"linkedin\.com/(?:comm/)?jobs/view/(?:[^/?\s]*-)?(\d+)", re.I)
 SEPARATOR = re.compile(r"-{10,}")
+SALARY_LINE = re.compile(r"(?=.*[€$£])[\d€$£.,k\s–-]+(?:(?:/|al|a la|por|per)\s*[^\W\d]+)?", re.I)   # "€35K-€53K / year"
 NOISE = re.compile(
     r"^(view job|ver anuncio|ver empleo|easy apply|solicitud sencilla|solicitar|promoted|promocionad|"
     r"actively recruiting|contratando activamente|this company is actively hiring|esta empresa está contratando|"
@@ -55,14 +56,16 @@ def parse_message(msg: Message) -> list[Job]:
             continue
         lines = [_strip_tags(line) for line in block[:link.start()].splitlines()]
         # the last 3 useful lines before "View job" (there may be email headers above)
-        info = [line for line in lines if line and not NOISE.search(line) and "http" not in line][-3:]
+        info = [line for line in lines if line and not NOISE.search(line) and "http" not in line]
+        pay = next((line for line in info[-2:] if SALARY_LINE.fullmatch(line)), "")     # it comes below the place
+        info = [line for line in info if line != pay][-3:]
         if len(info) < 2:
             continue
         title, company, location = (info + [""])[:3] if len(info) == 3 else (info[0], info[1], "")
         jobs.append(build_job(
             title=title, company=company, location=location, description="", source=SOURCE,
             source_id=link.group(1), url=f"https://www.linkedin.com/jobs/view/{link.group(1)}",
-            complete=False, posted_at=posted,
+            complete=False, posted_at=posted, salary_text=pay,
         ))
     return jobs
 
