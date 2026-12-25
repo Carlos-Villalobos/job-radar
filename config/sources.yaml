@@ -4,6 +4,8 @@
 #   recruitee   <id>.recruitee.com                 pinpoint  <id>.pinpointhq.com
 #   workday     site URL, e.g. https://bbva.wd3.myworkdayjobs.com/BBVA (filtered by `countries`)
 #   eightfold   site root, e.g. https://apply.hp.com; `domain` = the company's domain (hp.com)
+#   oracle      https://<host>.oraclecloud.com/hcmUI/CandidateExperience/en/sites/<site>; `country` = the number after
+#               selectedLocationsFacet in the URL when you filter by a place (without it: `countries`)
 #   amazon      ISO-3 country code for amazon.jobs, e.g. ESP
 #   sitemap     site root or sitemap URL; `pattern` = piece of each job's URL (/job/ by default);
 #               `filter_location: false` if the company only hires in Spain and the URL does not say the city

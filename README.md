@@ -224,7 +224,7 @@ Almost everything is done by talking to your bot:
    yours: `/family qa_sdet target` (+5 points) or `adjacent` (+3); the rest, `out`. Add or remove words:
    `/family qa_sdet titles + playwright`. More examples in `/families`.
 4. **Where to search**: `/companies` lists the companies (🗑 to delete). To add one: `/company Name URL` with the
-   company's careers page (Greenhouse, Lever, Ashby, Workday, Eightfold, Amazon or any site with a jobs sitemap).
+   company's careers page (Greenhouse, Lever, Ashby, Workday, Eightfold, Oracle, Amazon or any site with a jobs sitemap).
 5. General job boards (Remotive, Jobicy, Getonboard, RemoteOK; also USAL and ECYL for Castilla y León, Spain) are in
    `config/sources.yaml`. To change them, create `config/sources.local.yaml` with only what you change, e.g.
    `boards: {enabled: [remotive, jobicy, usal]}`. That, and the personal part of `config/profile.yaml` (cities,
@@ -236,7 +236,7 @@ Almost everything is done by talking to your bot:
 | In the bot | What it does | Where it is saved (not in git) |
 |---|---|---|
 | `/companies` | Lists your companies with the saved jobs of each one; 🗑 to delete (asks first) | `config/empresas.yaml` |
-| `/company Name URL` | Detects the portal (Greenhouse, Lever, Ashby, Workday, Eightfold, Amazon, sitemap…), checks that it answers and adds it | `config/empresas.yaml` |
+| `/company Name URL` | Detects the portal (Greenhouse, Lever, Ashby, Workday, Eightfold, Oracle, Amazon, sitemap…), checks that it answers and adds it | `config/empresas.yaml` |
 | `/families` (`/families qa_sdet`) | The job families, their titles and searches, and whether they are ⭐ target, ➕ adjacent or out | — |
 | `/family qa_sdet titles + playwright` | Adds (`+`) or removes (`-`) titles, `exclude` or `searches`; `general` = those of no family; a new family is created when you give it titles | `config/roles.local.yaml` |
 | `/family qa_sdet target` · `adjacent` · `out` · `delete` | How much the family scores (or deletes it) | `config/profile.yaml` |
@@ -393,6 +393,7 @@ mode or schedule has a value outside the list.
 | `greenhouse`, `lever`, `ashby`, `recruitee`, `pinpoint` | Public API of each company's careers portal: full description, structured work mode and schedule | `/company` |
 | `workday` | The JSON API its own careers page uses (HP, BBVA, Santander…), filtered by country | `/company` |
 | `eightfold` | The JSON API of the careers page (HP, Microsoft), filtered by country | `/company` |
+| `oracle` | The JSON API of Oracle Recruiting careers pages (Hexaware). Filter by a country on its page and use that URL: only that country is read, even outside your `countries`. To score well there, add the country to `cities` in `config/profile.yaml` | `/company` |
 | `amazon` | The JSON search of amazon.jobs, by country | `/company` |
 | `sitemap` | The site's index for search engines (SuccessFactors, WordPress…: Deloitte, KPMG, EY, Indra…). Only new pages that pass the filters are downloaded, respecting robots.txt | `/company` |
 | `rss` | The RSS of a site's jobs category (WordPress: `…/category/jobs/feed/`) | `config/empresas.yaml` |

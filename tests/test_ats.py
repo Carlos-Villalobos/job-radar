@@ -354,6 +354,35 @@ def test_amazon_reads_search_with_description(fake_api):
     assert "Selenium" in jobs[0].description and jobs[0].posted_at.day == 15
 
 
+def test_oracle_from_the_company_domain_with_its_country(fake_api, monkeypatch):
+    host = "https://fa-x-saas.fa.ocs.oraclecloud.com"
+    fake_api["https://jobs.acme.com"] = FakeResponse({}, text=f"const host = '{host}';")
+    api = f"{host}/hcmRestApi/resources/latest/recruitingCEJobRequisition"
+    listing = {"TotalJobsCount": 2, "locationsFacet": [{"Id": 7, "Name": "Mexico"}], "requisitionList": [
+        {"Id": "1", "Title": "QA Engineer", "PrimaryLocation": "Mexico", "PostedDate": "2026-12-04", "WorkplaceType": ""},
+        {"Id": "2", "Title": "Cocinero", "PrimaryLocation": "Mexico"}]}
+    fake_api[f"{api}s"] = FakeResponse({"items": [listing]})
+    fake_api[f"{api}Details"] = FakeResponse({"items": [
+        {"ExternalDescriptionStr": "<p>Hybrid tester</p>", "skills": [{"Skill": "Selenium"}, {"Skill": "Python"}]}]})
+    finders, get = [], ats.requests.get
+    monkeypatch.setattr(ats.requests, "get", lambda url, **kw: finders.append((kw.get("params") or {}).get("finder", "")) or get(url, **kw))
+
+    entry = ats.add_company("Acme", "https://jobs.acme.com/#en/sites/CX_1/jobs?selectedLocationsFacet=7")
+    site = f"{host}/hcmUI/CandidateExperience/en/sites/CX_1"
+    assert entry == {"name": "Acme", "ats": "oracle", "id": site, "country": "7"}
+    jobs, errors = ats.fetch({"companies": [entry], "filters": FILTERS_ES})
+    assert errors == {} and [(j.title, j.location, j.url) for j in jobs] == [("QA Engineer", "Mexico", f"{site}/job/1")]
+    assert "Skills: Selenium, Python" in jobs[0].description and jobs[0].posted_at.day == 4
+    assert all("selectedLocationsFacet=7" in f for f in finders if f.startswith("findReqs"))
+    assert "Selenium" in ats.describe(jobs[0].url)
+
+    finders.clear()                                                 # already saved: its description is not requested
+    ats.fetch({"companies": [entry], "filters": FILTERS_ES}, frozenset([jobs[0].url]))
+    assert not any(f.startswith("ById") for f in finders)
+    with pytest.raises(ValueError, match="country"):                # no country in the URL and Spain is not there
+        ats.oracle({"id": site}, {"countries": ["spain"]})
+
+
 def test_local_file_overrides_boards_and_filters(tmp_path):
     ats.LOCAL.write_text("boards:\n  enabled: [usal]\nfilters:\n  countries: [portugal]\n")
     config = ats.load_config()

@@ -4,6 +4,7 @@
     not scraping. Their structured fields (work mode, schedule, date) are used as hints.
   - Workday: the JSON API its own careers page uses, filtered by country.
   - Eightfold: the JSON API of its careers page (HP), filtered by country.
+  - Oracle Recruiting: the JSON API of its careers page (Hexaware), filtered by country.
   - Sitemap: the index the site publishes for search engines (SuccessFactors, WordPress…); for each job that
     passes the filters its page is downloaded. robots.txt is always respected.
 """
@@ -194,6 +195,7 @@ def allowed(url: str) -> bool:
 # list or in the URL) and only those that pass get their description downloaded.
 
 WD_PAGE, WD_MAX = 20, 400
+ORACLE_PAGE = 100
 WD_DELAY = 1.0   # s between requests: Workday cuts bursts with 429 (HP, BBVA and Santander share the limit)
 SITEMAP_MAX_PAGES = 60          # NEW job pages downloaded per company and run
 # When looking for the place inside the page, these words are useless: they appear in any description
@@ -330,8 +332,83 @@ def eightfold(company: dict, filters: dict, known: frozenset = frozenset()) -> l
     return jobs
 
 
+ORACLE_SITE = re.compile(r"/sites/([\w-]+)")
+ORACLE_HOST = re.compile(r"https://[\w.-]+\.oraclecloud\.com")
+
+
+def _oracle_api(url: str, resource: str) -> str:
+    api = f"https://{urlsplit(url).netloc}/hcmRestApi/resources/latest/{resource}"
+    if not allowed(api):
+        raise requests.HTTPError(f"robots.txt does not allow {api}")
+    return api
+
+
+def _oracle_text(url: str, job_id: str) -> str:
+    """Description of an offer plus its list of skills, which Oracle keeps apart."""
+    items = _get(_oracle_api(url, "recruitingCEJobRequisitionDetails"), onlyData="true", expand="all",
+                 finder=f'ById;Id="{job_id}",siteNumber={ORACLE_SITE.search(url)[1]}').json().get("items") or [{}]
+    parts = [html_to_text(items[0].get(k) or "") for k in ("ExternalDescriptionStr", "ExternalResponsibilitiesStr",
+                                                           "ExternalQualificationsStr")]
+    skills = ", ".join(s["Skill"] for s in items[0].get("skills") or [] if s.get("Skill"))
+    return "\n\n".join(p for p in (*parts, f"Skills: {skills}" if skills else "") if p.strip())
+
+
+def oracle(company: dict, filters: dict, known: frozenset = frozenset()) -> list[dict]:
+    """`id` = https://<host>.oraclecloud.com/hcmUI/CandidateExperience/en/sites/<site>; `country` = id of the place in
+    its filter (selectedLocationsFacet in the URL). Without it, the country in `countries`, as in Workday.
+    The description of `known` ones is not requested and, if something fails halfway, Incomplete."""
+    api, site = _oracle_api(company["id"], "recruitingCEJobRequisitions"), ORACLE_SITE.search(company["id"])[1]
+
+    def search(country, offset=0):
+        time.sleep(WD_DELAY)
+        finder = f"findReqs;siteNumber={site},facetsList=LOCATIONS,limit={ORACLE_PAGE},offset={offset},sortBy=POSTING_DATES_DESC"
+        items = _get(api, onlyData="true", expand="requisitionList.secondaryLocations",
+                     finder=finder + (f",selectedLocationsFacet={country}" if country else "")).json().get("items")
+        return (items or [{}])[0]
+    country = company.get("country")
+    if not country:
+        names = {c.lower() for c in filters.get("countries", [])}
+        country = next((f["Id"] for f in search(None).get("locationsFacet") or [] if f["Name"].lower() in names), None)
+        if not country:
+            raise ValueError("Oracle: your country is not in its filter; choose one on its page and use that URL")
+    postings, total, failure = [], 1, None
+    while len(postings) < min(total, WD_MAX):
+        try:
+            data = search(country, len(postings))
+        except requests.RequestException as e:
+            if not postings:
+                raise
+            failure = e
+            break
+        total = data.get("TotalJobsCount") or 0
+        if not data.get("requisitionList"):
+            break
+        postings += data["requisitionList"]
+    jobs = []
+    for j in postings:
+        if not _title_ok(j.get("Title", ""), filters):
+            continue
+        url, text = f"{company['id']}/job/{j['Id']}", ""
+        is_known = canonical_url(url) in known
+        if not is_known and not failure and company.get("details", True):
+            try:
+                time.sleep(WD_DELAY)
+                text = _oracle_text(url, j["Id"])
+            except requests.RequestException as e:
+                if getattr(e.response, "status_code", None) in (404, 410):      # only that offer was closed
+                    continue
+                failure = e
+        jobs.append({"id": j["Id"], "title": j["Title"], "url": url,
+                     "location": "" if is_known else j.get("PrimaryLocation") or "",
+                     "posted": _ts(j.get("PostedDate")), "text": text,
+                     "mode": _norm(j.get("WorkplaceType"), WORKPLACE), "schedule": _norm(j.get("JobSchedule"), COMMITMENT)})
+    if failure:
+        raise Incomplete(jobs, failure)
+    return jobs
+
+
 def describe(url: str) -> str:
-    """Description of ONE Workday or Eightfold offer (missing from the ingest, e.g. because of a 429).
+    """Description of ONE Workday, Eightfold or Oracle offer (missing from the ingest, e.g. because of a 429).
     A single request to the same public API the ingest uses. "" if it is not from those portals or it fails."""
     parts = urlsplit(url)
     try:
@@ -340,6 +417,8 @@ def describe(url: str) -> str:
             api = f"https://{parts.netloc}/wday/cxs/{parts.netloc.split('.')[0]}/{site}/{path}"
             if allowed(api):
                 return html_to_text(_get(api).json().get("jobPostingInfo", {}).get("jobDescription", ""))
+        if parts.netloc.endswith(".oraclecloud.com") and (m := re.search(r"/sites/[\w-]+/job/(\d+)", parts.path)):
+            return _oracle_text(url, m[1])
         m = re.search(r"/careers/job/(\d+)", parts.path)
         company = next((c for c in load_config().get("companies", []) if c.get("ats") == "eightfold"
                         and urlsplit(c["id"]).netloc == parts.netloc), None)
@@ -528,7 +607,7 @@ def amazon(company: dict, filters: dict, known: frozenset = frozenset()) -> list
 
 
 SPECIAL = {"workday": workday, "sitemap": sitemap, "rss": rss, "eightfold": eightfold, "manfred": manfred,
-           "amazon": amazon}
+           "amazon": amazon, "oracle": oracle}
 
 
 # ---------------------------------------------------------------- filters and conversion to the schema
@@ -604,6 +683,13 @@ def detect(url: str) -> dict:
         site = [p for p in path if not re.fullmatch(r"[a-z]{2}-[A-Z]{2}", p)][:1]     # without the language (/en-US/)
         if site:
             return {"ats": "workday", "id": f"https://{parts.netloc}/{site[0]}"}
+    if site := ORACLE_SITE.search(url):          # Oracle Recruiting, also behind the company's own domain (/#en/sites/CX_1)
+        root = f"https://{parts.netloc}"
+        found = ORACLE_HOST.match(root) or (ORACLE_HOST.search(_get(root).text) if allowed(root) else None)
+        if found:
+            place = re.search(r"selectedLocationsFacet=(\d+)", url)
+            return {"ats": "oracle", "id": f"{found[0]}/hcmUI/CandidateExperience/en/sites/{site[1]}",
+                    **({"country": place[1]} if place else {})}
     # Anything else: its sitemap, if it has job pages (/job/) and robots.txt allows it
     root = f"https://{parts.netloc}"
     if not allowed(root + "/sitemap.xml"):
@@ -632,6 +718,8 @@ def add_company(name: str, url: str) -> dict:
         READERS[entry["ats"]](entry["id"])
     elif entry["ats"] == "eightfold":            # one page is enough to know the API answers
         _get(f"{entry['id']}/api/pcsx/search", domain=entry["domain"], query="", start=0)
+    elif entry["ats"] == "oracle":               # also checks that the country is in its filter
+        oracle({**entry, "details": False}, load_config().get("filters", {}))
     save_companies([*current, entry])
     return entry
 
@@ -647,7 +735,7 @@ def remove_company(name: str, ats: str | None = None) -> list[dict]:
 
 def fetch(config: dict | None = None, known_urls: frozenset = frozenset()) -> tuple[list[Job], dict[str, str]]:
     """Returns (offers, errors per company). A company that is down does not stop the others.
-    `known_urls`: URLs saved with a description; Workday, Eightfold, sitemaps and RSS do not download it again."""
+    `known_urls`: URLs saved with a description; Workday, Eightfold, Oracle, sitemaps and RSS do not download it again."""
     config = config or load_config()
     filters = config.get("filters", {})
     jobs, errors = [], {}
