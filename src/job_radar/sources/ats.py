@@ -570,11 +570,13 @@ def manfred(company: dict, filters: dict, known: frozenset = frozenset()) -> lis
         cities = (offer.get("locationsSummary") or {}).get("trimmedCities") or []
         remote = offer.get("remote") or 0
         text = html_to_text(jsonlib.loads(offer.get("jsonld") or "{}").get("description", ""))
+        pay = ""
         if offer.get("salaryMin"):            # Manfred gives the salary in thousands of euros a year
-            text = f"Salario: {offer['salaryMin']}.000 - {offer.get('salaryMax') or offer['salaryMin']}.000 € al año\n{text}"
+            pay = f"Salario: {offer['salaryMin']}.000 - {offer.get('salaryMax') or offer['salaryMin']}.000 € al año"
+            text = f"{pay}\n{text}"
         jobs.append({"id": job_id, "url": url, "title": offer.get("title") or guess, "company": offer.get("company"),
                      "location": ", ".join([*cities[:3], "Spain"]), "posted": None, "text": text,
-                     "mode": "remote" if remote >= 100 else "hybrid" if remote > 0 else "onsite", "schedule": None})
+                     "mode": "remote" if remote >= 100 else "hybrid" if remote > 0 else "onsite", "schedule": None, "pay": pay})
     return jobs
 
 
@@ -760,6 +762,6 @@ def fetch(config: dict | None = None, known_urls: frozenset = frozenset()) -> tu
             jobs.append(build_job(
                 title=j["title"], company=j.get("company") or company["name"], location=j["location"], description=j["text"], source=ats,
                 source_id=f"{company['name']}:{j['id']}" if ats in SPECIAL else f"{slug}:{j['id']}", url=j["url"], complete=bool(j["text"]), posted_at=j["posted"],
-                work_mode_hint=j["mode"], schedule_hint=j["schedule"],
+                work_mode_hint=j["mode"], schedule_hint=j["schedule"], salary_text=j.get("pay", ""),
             ))
     return jobs, errors

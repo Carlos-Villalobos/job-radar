@@ -65,6 +65,13 @@ def test_salary(text, expected):
     assert salary(text) == expected
 
 
+def test_salary_is_not_searched_in_the_description():
+    ad = dict(title="Full Stack Engineer", company="Wayflyer", location="Europe", source="x", source_id="1", url="https://a",
+              description="We've deployed over $6bn to thousands of businesses", complete=True)
+    assert build_job(**ad).salary_min is None
+    assert build_job(**ad, salary_text="35.000 € al año").salary_min == 35000
+
+
 def test_build_job_requires_title_and_url():
     with pytest.raises(ValueError):
         build_job(title="", company="A", location="", description="", source="x", source_id="1",

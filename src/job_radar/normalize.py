@@ -129,7 +129,8 @@ def build_job(*, title: str, company: str, location: str, description: str, sour
     """The *_hint values come from structured fields of the source (ATS) and take priority over the text."""
     text = " ".join([title, location, description])
     sched, hours = schedule(text)
-    smin, smax, cur, period = salary(" ".join([salary_text, title, description]))
+    # Not in the description: it took company figures ("$6bn to businesses") for the salary
+    smin, smax, cur, period = salary(f"{salary_text} {title}")
     mode = work_mode_hint if work_mode_hint in ("remote", "hybrid", "onsite") else \
         work_mode(title, location, description)
     return Job(

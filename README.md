@@ -504,7 +504,7 @@ only ticked when sending and the summary says which ones. It needs `GEMINI_API_K
 - **Upsert, not overwrite.** A repeated offer only updates `last_seen_at` and the `sources` list. If the new version is
   complete (with description) and the saved one is not, the description, work mode, schedule and salary are completed.
 - **Every ingest is recorded** in `ingest_runs` (read, unique, new, existing, error), so a dead source shows in the data.
-- **Rules, not models.** Work mode, schedule and salary come from regular expressions tested with Pytest: reproducible,
+- **Rules, not models.** Work mode and schedule come from regular expressions tested with Pytest: reproducible,
   explainable and with no API needed on the server.
 - **The checks fail the run**, they do not just warn: if one fails, the command exits with code 1 and the systemd timer
   records it as a failure.
@@ -516,7 +516,8 @@ only ticked when sending and the summary says which ones. It needs `GEMINI_API_K
 - **LinkedIn forbids scraping:** the only way in is the alert email, which only carries title, company and location
   (`complete = false`). Work mode and schedule stay `unknown` unless the title says them.
 - Two different offers with the same title, company and city count as the same one. It is rare, and better than duplicates.
-- The salary is only recognised with a currency (`€30.000`, `$35/hr`); without one it is not guessed.
+- The salary only shows when the source gives it apart (LinkedIn alerts, Manfred) or it is in the title, and with a currency. It is
+  not searched in the description: company figures ("$6bn to thousands of businesses") were taken for the salary.
 
 ### Terminal commands
 
