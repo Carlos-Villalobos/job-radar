@@ -120,3 +120,21 @@ def test_pending_pages_of_five_do_not_move_when_marking(tmp_path):
     assert all(len(b["callback_data"].encode()) <= 64 for _, k in pages for row in k for b in row)
     digest.send_pending(conn, client, 42, CFG)                                             # opened again: up to date
     assert "12 not reviewed" in client.sent[1]["text"] and "undo" not in str(client.sent[1]["keyboard"])
+
+
+def test_pending_leaves_an_empty_line_between_offers(tmp_path):
+    conn = make_db(tmp_path, [job("QA Engineer", n=1), job("QA Tester", n=2), job("Junior Python Developer", n=3)])
+    radar.build(conn)
+    offers = [{**j, "score": 7} for j in digest.select(conn, CFG, load_roles(), days=7)]
+    spaced = digest.render(offers, load_roles(), "T", spaced=True)[0]
+    assert spaced.split("\n\n") == ["T", *(digest.entry(j) for j in offers)]
+    assert "\n\n\n" not in digest.render_pending(conn, cfg=CFG)[0]              # by family: no double gap
+    assert digest.render(offers, load_roles(), "T")[0].count("\n\n") == 1       # the digest stays compact
+
+
+def test_pending_keeps_old_offers_and_the_digest_counts_them(tmp_path):
+    conn = make_db(tmp_path, [job("QA Engineer", n=1), job("QA Tester", n=2)])
+    conn.execute("UPDATE jobs SET ingested_at = ingested_at - INTERVAL 60 DAY WHERE title = 'QA Tester'")
+    assert "2 not reviewed" in digest.render_pending(conn, cfg=CFG)[0]
+    message = digest.send_daily(conn, None, None, cfg=CFG, dry_run=True)["message"]
+    assert "1 offer · 2 pending" in message and "QA Tester" not in message      # the digest itself: only recent ones

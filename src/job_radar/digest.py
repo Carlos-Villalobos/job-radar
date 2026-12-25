@@ -7,7 +7,7 @@
 Without config/profile.yaml there is no score filter. What else gets in is set in config/digest.yaml.
 """
 import html
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -21,7 +21,7 @@ from job_radar.skills import alias_pattern
 CONFIG_FILE = ROOT / "config" / "digest.yaml"
 MADRID = ZoneInfo("Europe/Madrid")
 MAX_CHARS = 4000            # Telegram cuts at 4096
-DEFAULTS = {"max_items": 15, "max_age_days": 3, "pending_days": 7, "follow_up_days": 7, "send_when_empty": True,
+DEFAULTS = {"max_items": 15, "max_age_days": 3, "follow_up_days": 7, "send_when_empty": True,
             "exclude_locations": [], "exclude_titles": [], "hide_full_time": False}
 MODE = {"remote": "R", "hybrid": "H", "onsite": "OS"}      # NA: the offer does not say (searches only)
 PERIOD = {"year": "year", "month": "month", "week": "week", "day": "day", "hour": "h"}
@@ -48,13 +48,14 @@ def load_config(path: Path = CONFIG_FILE) -> dict:
     return {**DEFAULTS, **(data or {})}
 
 
-def select(conn, cfg: dict, roles: list[Role], days: int, include_sent: bool = False,
+def select(conn, cfg: dict, roles: list[Role], days: int | None, include_sent: bool = False,
            min_score: int | None = None, at: float | None = None) -> list[dict]:
     """Candidate offers, already filtered. With `min_score`: those with that score or more, best first. Without it
     (no profile): those of the radar's families, sorted by family. `at` (epoch): the list as it was at that moment, so
-    marking an offer or a new ingest does not move the others to another page."""
+    marking an offer or a new ingest does not move the others to another page. `days` None: since the beginning."""
     now = at or datetime.now(timezone.utc).timestamp()
-    cursor = conn.execute(CANDIDATES, [at, now - timedelta(days=days).total_seconds(), now, include_sent, min_score, min_score])
+    since = now - days * 86400 if days is not None else 0
+    cursor = conn.execute(CANDIDATES, [at, since, now, include_sent, min_score, min_score])
     columns = [c[0] for c in cursor.description]
     excluded = [alias_pattern(loc) for loc in cfg["exclude_locations"]]
     excluded_titles = [alias_pattern(t) for t in cfg["exclude_titles"]]
@@ -138,23 +139,27 @@ def entry(job: dict, status: bool = False) -> str:
     return "\n".join(line for line in (" ".join(head), _details(job, status)) if line)
 
 
-def render(jobs: list[dict], roles: list[Role], title: str, footer: str = "") -> tuple[str, list, list[dict]]:
+def render(jobs: list[dict], roles: list[Role], title: str, footer: str = "",
+           spaced: bool = False) -> tuple[str, list, list[dict]]:
     """HTML text + keyboard. If it does not fit in one message, offers are cut from the end. Also returns the included ones.
-    With score: best first, with the score and its reasons. Without score: grouped by family."""
+    With score: best first, with the score and its reasons. Without score: grouped by family.
+    `spaced`: an empty line between offers (/pending)."""
     labels = {r.key: r.label for r in roles}
     scored = bool(jobs) and jobs[0].get("score") is not None
     while True:
         lines, keyboard, current = [title, ""] if scored else [title], [], None
         for job in jobs:
             n = job["n"]
+            gap = "\n" if spaced and keyboard else ""
             if scored:
-                lines.append(entry(job))
+                lines.append(gap + entry(job))
             else:
                 if job["role"] != current:
+                    gap = ""                            # the family heading already brings its empty line
                     current = job["role"]
                     count = sum(j["role"] == current for j in jobs)
                     lines.append(f"\n<b>{html.escape(labels.get(current, current))}</b> ({count})")
-                lines.append(entry(job))
+                lines.append(gap + entry(job))
             keyboard.append(status_row(n, job["id_hash"], job.get("status", "nueva")))
         text = "\n".join(lines) + (f"\n\n{footer}" if footer else "")
         if len(text) <= MAX_CHARS or not jobs:
@@ -181,7 +186,7 @@ def send_daily(conn, client, chat_id, cfg: dict | None = None, dry_run: bool = F
     today = datetime.now(MADRID).strftime("%d/%m")
     if not jobs and not cfg["send_when_empty"]:
         return {"sent": 0, "waiting": 0, "message": None}
-    left = len(select(conn, cfg, roles, cfg["pending_days"], include_sent=True, min_score=min_score))   # as in /pending
+    left = len(select(conn, cfg, roles, None, include_sent=True, min_score=min_score))   # as in /pending
     bar = f" ≥ {min_score}" if min_score is not None else ""
     count = f"{len(candidates)} offer{'s' if len(candidates) != 1 else ''}{bar}" if jobs else "no new offers"
     title = f"{'📬' if jobs else '📭'} <b>job-radar</b> · {today} · {count} · {left} pending"
@@ -221,12 +226,12 @@ def send_alerts(conn, client, chat_id, cfg: dict | None = None) -> int:
 
 
 def pending(conn, cfg: dict | None = None) -> list[dict]:
-    """Offers on the radar still "nueva" (new), sent or not, from the last `pending_days` days."""
+    """Offers on the radar still "nueva" (new), sent or not."""
     cfg = cfg or load_config()
     roles = load_roles()
     radar.refresh(conn, roles=roles)
     profile = scoring.load_profile()
-    return select(conn, cfg, roles, cfg["pending_days"], include_sent=True,
+    return select(conn, cfg, roles, None, include_sent=True,
                   min_score=profile["min_score"] if profile else None)
 
 
@@ -243,16 +248,15 @@ def render_pending(conn, page: int = 1, opened: int | None = None, cfg: dict | N
     profile = scoring.load_profile()
     min_score = profile["min_score"] if profile else None
     opened = opened or int(datetime.now(timezone.utc).timestamp() * 1000) + 1
-    jobs = select(conn, cfg, roles, cfg["pending_days"], include_sent=True, min_score=min_score, at=opened / 1000)
+    jobs = select(conn, cfg, roles, None, include_sent=True, min_score=min_score, at=opened / 1000)
     if not jobs:
         return "✨ No offers left to review.", []
     pages = -(-len(jobs) // PENDING_PAGE)
     page = min(max(page, 1), pages)
-    bar = f" with score ≥ {min_score}" if min_score is not None else ""
     left = sum(job["status"] == "nueva" for job in jobs)
-    title = (f"🗂 <b>Pending</b> · {left} not reviewed{bar} (last {cfg['pending_days']} days)"
+    title = (f"🗂 <b>Pending</b> · {left} not reviewed"
              + (f" · page {page}/{pages}" if pages > 1 else ""))
-    text, keyboard, _ = render(jobs[(page - 1) * PENDING_PAGE: page * PENDING_PAGE], roles, title)
+    text, keyboard, _ = render(jobs[(page - 1) * PENDING_PAGE: page * PENDING_PAGE], roles, title, spaced=True)
     nav = [{"text": label, "callback_data": f"pg:pend:{p}:{opened}"}
            for label, p in (("◀️ Previous", page - 1), ("Next ▶️", page + 1)) if 1 <= p <= pages]
     return text, keyboard + ([nav] if nav else [])

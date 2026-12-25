@@ -2,7 +2,6 @@
 
 max_items: 15          # offers per message; the rest waits for the next digest or /pending
 max_age_days: 3        # only offers saved in the last N days (avoids sending the whole history on day one)
-pending_days: 7        # window of /pending
 follow_up_days: 7      # /followup: applied N days ago with no status change
 send_when_empty: true  # if there is nothing new, say so anyway (so you know the digest ran)
 
